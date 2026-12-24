@@ -12,7 +12,7 @@ const plays=(d,head,temp,base)=>d*(1+head*(head>0?.01:.005)+(base-temp)*.001);
 const drift=cross=>Math.atan(-cross*.006)/R;
 const pick=(clubs,d)=>clubs.reduce((b,c)=>Math.abs(c[1]-d)<Math.abs(b[1]-d)||(Math.abs(c[1]-d)===Math.abs(b[1]-d)&&c[1]>b[1])?c:b);
 // Consistent miss: last 6 full swings of similar length, at least 3, two thirds on one side.
-const missFix=(shots,yd)=>{const full=shots.filter(s=>s.d>=80),like=full.filter(s=>(s.cy>=180)===(yd>=180)),pool=(like.length>=3?like:full).slice(-6),n=pool.length;
+const missFix=(shots,yd)=>{const full=shots.filter(s=>s.d>=80),like=full.filter(s=>(s.cy>=190)===(yd>=190)),pool=(like.length>=3?like:full).slice(-6),n=pool.length;
  if(n<3)return{deg:0,n};
  const e=pool.map(s=>s.err).sort((a,b)=>a-b),m=n%2?e[(n-1)/2]:(e[n/2-1]+e[n/2])/2,same=pool.filter(s=>Math.sign(s.err)===Math.sign(m)&&Math.abs(s.err)>=2).length;
  if(Math.abs(m)<2||same<n*2/3)return{deg:0,n};

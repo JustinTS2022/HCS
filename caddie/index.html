@@ -55,7 +55,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
  <p id="landwarn" class="mute" style="margin-top:8px"></p>
  <div class="row" style="margin-top:12px"><button id="lay">Lay up</button><button id="gogreen">Aim at green</button></div>
  <p id="laytxt" class="mute" style="margin-top:8px"></p>
- <p id="warn" style="margin-top:12px" hidden>These club distances are placeholders. <button id="gosetup">Enter yours</button></p>
+ <p id="warn" style="margin-top:12px" hidden>Only your 8 iron (145) is confirmed. The rest are estimated from it. <button id="gosetup">Check them</button></p>
 </div>
 <div class="sec" id="windedit" hidden><h2>Wind right now</h2>
  <div class="row"><label>From<select id="wdir"></select></label><label>Speed, mph<input id="wmph" type="number" inputmode="numeric" min="0" max="50"></label><label>Temp, °F<input id="wtemp" type="number" inputmode="numeric" min="20" max="115"></label></div>
@@ -101,16 +101,19 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 <style>#tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}#tabs button{flex:1;max-width:108px;border:0;font-size:14px;padding:4px 1px}#tabs #undo{color:var(--blue)}</style>
 <nav id="tabs"><button id="undo">Undo</button><button data-t="play">Play</button><button data-t="card">Card</button><button data-t="misses">Misses</button><button data-t="gramps">Grandpa</button><button data-t="setup">Setup</button></nav>
 
-<script>LIVE=1</script><script src="course.js?v=2"></script><script src="calc.js?v=2"></script>
+<script>LIVE=1</script><script src="course.js?v=3"></script><script src="calc.js?v=3"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),r0=Math.round;
 const QS=["Who taught you to play golf, and what did they get right?","What was your first set of clubs, and where did it come from?","What did Christmas morning look like when you were ten?","What was the hardest job you ever worked?","What was my dad like as a kid?","What trouble did you get into that your parents never heard about?","How did you meet Grandma?","What's the best round or best shot you remember?","What did a good day cost when you were my age?","Who was your best friend growing up, and what became of him?","What decision are you proudest of?","What would you do differently?","What did your own grandfather teach you?","What place do you wish you could show us?","What did you worry about at my age that turned out fine?","What makes a marriage or a friendship last?","What family story should never get lost?","What do you want the three of us to do together next?"];
 const DIRS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+// Scaled from his 145 yard 8 iron.
+const CLUBS=()=>[['Driver',240],['3 wood',220],['4 hybrid',200],['5 iron',182],['6 iron',170],['7 iron',158],['8 iron',145],['9 iron',132],['PW',120],['GW',105],['SW',90],['LW',70]];
 const fresh=()=>({hole:1,holes:{}});
 const KEY='tb-caddie-1',LIVE=!!globalThis.LIVE;
-let S={t:0,...fresh(),set:{tee:'Blue',goal:90,fav:100,fix:true,auto:true,dir:157.5,mph:7,temp:59,mine:false,clubs:[['Driver',230],['3 wood',210],['4 hybrid',190],['5 iron',175],['6 iron',163],['7 iron',151],['8 iron',139],['9 iron',127],['PW',115],['GW',100],['SW',85],['LW',65]]}};
+let S={t:0,...fresh(),set:{tee:'Blue',goal:90,fav:100,fix:true,auto:true,dir:157.5,mph:7,temp:59,mine:false,clubs:CLUBS()}};
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.set)S=d}catch{}
+if(!S.set.mine)S.set.clubs=CLUBS();
 let view='hole',mode='target',club=null,doc=null,busy=false,again=false,geo,fix=null,watch=null;
 let hist=[];try{hist=JSON.parse(localStorage.getItem(KEY+'-undo'))||[]}catch{}
 const snap=()=>JSON.stringify({hole:S.hole,holes:S.holes});let last=snap();
@@ -287,7 +290,7 @@ const ro=new ResizeObserver(()=>{if(tab==='play'&&!drag)drawMap(calc())});ro.obs
 show('play');undoState();if(LIVE){getAir();setInterval(getAir,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)getAir()});if(S.set.gps)gps()}
 (async()=>{try{const[db,user]=await Promise.all([window.claude?.use('db'),window.claude?.use('user')]);if(!db||!user){$('sync').textContent='Saved on this phone only.';return}
  const id=await user.id(),q=db.collection('data/users/'+id).doc('round'),s=await q.get();
- if(s.exists){const x=JSON.parse(JSON.stringify(s.data()));if(x.t>S.t&&x.set){S=x;last=snap();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}show(tab)}}
+ if(s.exists){const x=JSON.parse(JSON.stringify(s.data()));if(x.t>S.t&&x.set){S=x;if(!S.set.mine)S.set.clubs=CLUBS();last=snap();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}show(tab)}}
  if(s.exists||!s.metadata?.fromCache){doc=q;if(S.t)push();$('sync').textContent='Saved on this phone and to your account.'}
 }catch{$('sync').textContent='Saved on this phone only.'}})();
 }
