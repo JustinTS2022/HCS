@@ -36,3 +36,7 @@ globalThis.G={dist,ang,at,norm,mid,inside,near,wind,plays,drift,pick,missFix,alo
 }
 // GPS fix to a hole's local yards.
 G.local=(h,lat,lon)=>{const X=(lon-GEO.lon)*GEO.kx-h.o[0],Y=(lat-GEO.lat)*GEO.ky-h.o[1];return[X*h.o[3]-Y*h.o[2],X*h.o[2]+Y*h.o[3]]};
+// Newest usable airport report under 90 minutes old. dir is null when the wind is variable.
+G.obs=(json,now)=>{for(const f of json?.features||[]){const p=f.properties||{},v=k=>p[k]?.value,t=Date.parse(p.timestamp);if(now-t>54e5)return null;
+ if(v('windSpeed')==null||v('temperature')==null)continue;const mph=v('windSpeed')*.621371;
+ return{t,mph,dir:v('windDirection')??(mph<1?0:null),temp:v('temperature')*1.8+32,gust:v('windGust')==null?null:v('windGust')*.621371}}return null};

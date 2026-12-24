@@ -32,7 +32,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 #fmb,#wind{position:absolute;top:84px;background:#0c0f0dc7;color:#fff;border-radius:6px;border:0}
 #fmb{left:10px;padding:8px 12px;line-height:1.15;text-align:center;pointer-events:none}
 #fmb b{display:block;font-size:36px;line-height:1.1}#fmb span{font-size:14px;display:block;color:#ffffffd9}#fmb i{font-style:normal;font-size:13px;color:#8fc3ff}
-#wind{right:10px;padding:6px 10px;font-size:14px;display:grid;justify-items:center;line-height:1.25}
+#wind{right:10px;padding:6px 10px;font-size:14px;display:grid;justify-items:center;line-height:1.25}#wind i{font-style:normal;font-size:13px;color:#8fc3ff}
 #views{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px}
 #views button{flex:1;font-size:14px;color:#fff;background:#0c0f0dc7;border-color:transparent;padding:4px}#views button[aria-pressed=true]{background:#fff;color:#141615}
 #hint{position:absolute;left:10px;right:10px;bottom:64px;background:#0c0f0de6;border-radius:6px;padding:10px;text-align:center}
@@ -59,7 +59,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 </div>
 <div class="sec" id="windedit" hidden><h2>Wind right now</h2>
  <div class="row"><label>From<select id="wdir"></select></label><label>Speed, mph<input id="wmph" type="number" inputmode="numeric" min="0" max="50"></label><label>Temp, °F<input id="wtemp" type="number" inputmode="numeric" min="20" max="115"></label></div>
- <button id="wauto">Use the hourly forecast</button></div>
+ <button id="wauto">Use the automatic wind</button></div>
 <div class="sec"><h2>After the shot: where did it finish?</h2>
  <button id="here" hidden>I'm at my ball</button><div id="res"></div>
  <button id="mark" style="width:100%">Tap it on the map</button>
@@ -96,12 +96,12 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 <div class="sec"><h2>Your round</h2><label>Tees<select id="tee"></select></label><label>Score you'd be happy with<input id="goal" type="number" inputmode="numeric" min="71" max="160"></label><label>Favorite wedge distance to leave yourself<input id="fav" type="number" inputmode="numeric" min="30" max="160"></label>
 <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input id="fixon" type="checkbox" style="width:24px;min-height:24px;margin:0;accent-color:var(--ink)"> Adjust my aim for wind and my miss</label></div>
 <div class="sec"><h2>Start over</h2><p class="mute">Clears scores, shots and answers. Keeps your clubs.</p><button id="reset">Clear the round</button></div>
-<div class="sec mute"><p>Aerial photo, June 2026 archive: Esri, Vantor, Earthstar Geographics, and the GIS User Community. Greens, ponds and hole lines are traced from it by eye, good to a few yards. Other water: © OpenStreetMap contributors (ODbL). Yardages, pars and handicaps: GolfPass. Forecast: National Weather Service, Dec 24. Wind, temperature and drift are rules of thumb.</p><p id="sync"></p></div></section>
+<div class="sec mute"><p>Aerial photo, June 2026 archive: Esri, Vantor, Earthstar Geographics, and the GIS User Community. Greens, ponds and hole lines are traced from it by eye, good to a few yards. Other water: © OpenStreetMap contributors (ODbL). Yardages, pars and handicaps: GolfPass. Live wind: National Weather Service, Harlingen airport (KHRL), with the Dec 24 forecast as backup. Wind, temperature and drift are rules of thumb.</p><p id="sync"></p></div></section>
 
 <style>#tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}#tabs button{flex:1;max-width:108px;border:0;font-size:14px;padding:4px 1px}#tabs #undo{color:var(--blue)}</style>
 <nav id="tabs"><button id="undo">Undo</button><button data-t="play">Play</button><button data-t="card">Card</button><button data-t="misses">Misses</button><button data-t="gramps">Grandpa</button><button data-t="setup">Setup</button></nav>
 
-<script>LIVE=1</script><script src="course.js"></script><script src="calc.js"></script>
+<script>LIVE=1</script><script src="course.js?v=2"></script><script src="calc.js?v=2"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),r0=Math.round;
@@ -124,13 +124,16 @@ let tm;function save(step=true){S.t=Date.now();const now=snap();if(step&&JSON.st
 const H=()=>HOLES[S.hole-1],rec=(n=S.hole)=>S.holes[n]??={shots:[]},clubs=()=>S.set.clubs.filter(c=>c[1]>0).sort((a,b)=>b[1]-a[1]);
 const allShots=()=>Object.keys(S.holes).flatMap(n=>(S.holes[n].shots||[]).map(s=>({...s,n:+n}))).sort((a,b)=>a.t-b.t);
 const pars=()=>G.myPars(HOLES,S.set.goal||90);
-function wx(){const s=S.set;if(!s.auto)return s;const d=new Date(),day=d.getMonth()===11&&d.getDate()===25,h=day?Math.max(8,Math.min(17,d.getHours())):11,f=FORECAST[h];return{temp:f[0],mph:f[1],dir:f[2]}}
+// Live wind from Harlingen's airport station, about 5 miles northeast. Falls back to the forecast.
+let air=null;
+async function getAir(){try{const r=await fetch('https://api.weather.gov/stations/KHRL/observations?limit=8',{signal:AbortSignal.timeout(15000)});if(r.ok)air=G.obs(await r.json(),Date.now())||air}catch{}if(tab==='play'&&!drag)drawPlay()}
+function wx(){const s=S.set;if(!s.auto)return s;if(air&&Date.now()-air.t<54e5)return{...air,live:true};const d=new Date(),day=d.getMonth()===11&&d.getDate()===25,h=day?Math.max(8,Math.min(17,d.getHours())):11,f=FORECAST[h];return{temp:f[0],mph:f[1],dir:f[2]}}
 const ball=()=>rec().ball||G.tee(H(),S.set.tee);
 const longest=()=>{const c=clubs();return(rec().shots.length&&c[1]||c[0])[1]};
 function autoTarget(){const h=H(),b=ball(),c=G.mid(h.green);return h.par===3||G.dist(b,c)<=longest()+8?c:G.advance(h,b,longest())}
 const target=()=>rec().target||autoTarget();
 function calc(){
- const h=H(),b=ball(),t=target(),c=G.mid(h.green),d=G.dist(b,t),g=G.ang(b,t),w=wx(),v=G.wind(w.dir,w.mph,h.brg+g),pl=G.plays(d,v.head,w.temp,80),cs=clubs(),k=cs.find(x=>x[0]===club)||G.pick(cs,pl),
+ const h=H(),b=ball(),t=target(),c=G.mid(h.green),d=G.dist(b,t),g=G.ang(b,t),w=wx(),v=G.wind(w.dir??0,w.dir==null?0:w.mph,h.brg+g),pl=G.plays(d,v.head,w.temp,80),cs=clubs(),k=cs.find(x=>x[0]===club)||G.pick(cs,pl),
  dr=d>=40?G.drift(v.cross):0,m=G.missFix(allShots(),k[1]),fix=S.set.fix&&d>=80?m.deg:0,wa=S.set.fix?-dr:0,aim=fix+wa;
  return{h,b,t,c,d,g,w,v,pl,cs,k,dr,m,fix,wa,aim,D:G.dist(b,c),left:G.dist(t,c),yds:x=>d*Math.tan(x*Math.PI/180)};
 }
@@ -169,8 +172,8 @@ function drawPlay(){
  $('hname').textContent='Hole '+h.n;$('hinfo').textContent=`Par ${h.par}, ${h.yd[S.set.tee]} yards, your par ${mp}`;
  const m=me(),from=m||o.b,ds=h.green.map(p=>G.dist(from,p));
  $('fmb').innerHTML=`<span>Back ${r0(Math.max(...ds))}</span><b>${r0(G.dist(from,o.c))}</b><span>Front ${r0(Math.min(...ds))}</span>${m?`<i>GPS ±${r0(fix.acc)}</i>`:''}`;
- const rot=o.w.dir+180-h.brg;
- $('wind').innerHTML=`<svg width="24" height="24" viewBox="-15 -15 30 30"><path transform="rotate(${rot})" d="M0-13 7-3H1.5V13H-1.5V-3H-7Z" fill="#fff"/></svg><b>${r0(o.w.mph)} mph</b><span>${DIRS[r0(o.w.dir/22.5)%16]}, ${r0(o.w.temp)}°</span>`;
+ const rot=(o.w.dir??0)+180-h.brg;
+ $('wind').innerHTML=`<svg width="24" height="24" viewBox="-15 -15 30 30"><path ${o.w.dir==null||o.w.mph<1?'opacity="0"':''} transform="rotate(${rot})" d="M0-13 7-3H1.5V13H-1.5V-3H-7Z" fill="#fff"/></svg><b>${r0(o.w.mph)} mph</b><span>${o.w.dir==null?'Variable':o.w.mph<1?'Calm':DIRS[r0(o.w.dir/22.5)%16]}, ${r0(o.w.temp)}°</span>${o.w.gust?`<span>Gusts ${r0(o.w.gust)}</span>`:''}<i>${o.w.live?'Airport '+new Date(o.w.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):S.set.auto?'Forecast':'Your entry'}</i>`;
  const over=o.pl-o.cs[0][1];
  $('nums').innerHTML=`<div><b>${r0(o.d)}</b><span>to target</span></div><div><b>${r0(o.pl)}</b><span>plays like</span></div><div><b>${esc(o.k[0])}</b><span>${over>8&&o.k===o.cs[0]?r0(over)+' short':'your '+o.k[1]}</span></div>`;
  const side=x=>x<0?'left':'right',y=o.yds(o.aim),fy=o.yds(o.fix),wy=o.yds(o.wa),why=[];
@@ -264,7 +267,7 @@ document.addEventListener('click',e=>{
  if(d.cx!=null){if(S.set.clubs.length>2){S.set.clubs.splice(+d.cx,1);S.set.mine=true;save()}return drawSetup()}
  const A={prev:()=>go(S.hole-1),next:()=>go(S.hole+1),vhole:()=>{view='hole';drawPlay()},vball:()=>{view='ball';drawPlay()},mvball:()=>{const m=me();if(m){r.ball=m;r.target=null;view='ball';save();return drawPlay()}mode=mode==='ball'?'target':'ball';$('hint').hidden=true;drawPlay()},mark:()=>{mode=mode==='mark'?'target':'mark';$('hint').hidden=true;view=mode==='mark'?'ball':view;drawPlay();if(mode==='mark')$('mapbox').scrollIntoView({block:'start'})},
  undo,gps,here:()=>{const m=me();if(m){log(null,m);say('Shot logged. Ball moved to you.')}},lay:()=>{const L=G.layup(H(),ball(),S.set.fav,longest());if(L){r.target=L;save();drawPlay()}},gogreen:()=>{r.target=G.mid(H().green);save();drawPlay()},gosetup:()=>show('setup'),
- wind:()=>{const w=$('windedit');w.hidden=!w.hidden;const x=wx();$('wdir').value=x.dir;$('wmph').value=x.mph;$('wtemp').value=x.temp;if(!w.hidden)w.scrollIntoView({block:'center'})},wauto:()=>{S.set.auto=true;save();$('windedit').hidden=true;drawPlay()},
+ wind:()=>{const w=$('windedit');w.hidden=!w.hidden;const x=wx();$('wdir').value=r0((x.dir??0)/22.5)%16*22.5;$('wmph').value=r0(x.mph);$('wtemp').value=r0(x.temp);if(!w.hidden)w.scrollIntoView({block:'center'})},wauto:()=>{S.set.auto=true;save();$('windedit').hidden=true;drawPlay();if(LIVE)getAir()},
  addclub:()=>{S.set.clubs.push(['New club',0]);save();drawSetup()},
  reset:()=>{if(b.dataset.sure){S={...S,...fresh()};save();delete b.dataset.sure;b.textContent='Round cleared'}else{b.dataset.sure=1;b.textContent='Tap again to clear everything'}},
  copy:async()=>{const t=QS.map((q,i)=>S.holes[i+1]?.ans?`${q}\n${S.holes[i+1].ans}`:'').filter(Boolean).join('\n\n');if(!t){b.textContent='No answers yet';return}try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copy was blocked. Select the text instead.'}}};
@@ -281,7 +284,7 @@ $('wdir').innerHTML=DIRS.map((d,i)=>`<option value="${i*22.5}">${d}</option>`).j
 // keep every aerial in memory in case the signal drops
 if(!LIVE)globalThis.imgs=HOLES.map(h=>{const i=new Image();i.src=`img/h${h.n}.jpg`;return i});
 const ro=new ResizeObserver(()=>{if(tab==='play'&&!drag)drawMap(calc())});ro.observe($('mapbox'));
-show('play');undoState();if(LIVE&&S.set.gps)gps();
+show('play');undoState();if(LIVE){getAir();setInterval(getAir,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)getAir()});if(S.set.gps)gps()}
 (async()=>{try{const[db,user]=await Promise.all([window.claude?.use('db'),window.claude?.use('user')]);if(!db||!user){$('sync').textContent='Saved on this phone only.';return}
  const id=await user.id(),q=db.collection('data/users/'+id).doc('round'),s=await q.get();
  if(s.exists){const x=JSON.parse(JSON.stringify(s.data()));if(x.t>S.t&&x.set){S=x;last=snap();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}show(tab)}}
