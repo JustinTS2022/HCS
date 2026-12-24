@@ -25,14 +25,25 @@ const along=(ball,to,P,max)=>{const g=ang(ball,to),pts=dense(P).map(q=>{const d=
 const path=L=>L.slice(1).flatMap((b,i)=>{const a=L[i],n=Math.ceil(dist(a,b)/2);return Array.from({length:n},(_,k)=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}).concat([L[L.length-1]]);
 const teeSpot=(L,yds)=>{let left=yds;for(let i=L.length-1;i>0;i--){const s=dist(L[i],L[i-1]);if(left<=s||i===1){return at(L[i],ang(L[i],L[i-1]),Math.min(left,s))}left-=s}};
 const tee=(h,t)=>h.tees?.[t]||teeSpot(h.line,h.yd[t]);
-const dry=(h,p)=>!h.water.some(w=>near(p,w,12));
-// Furthest dry spot on the centre line within reach yards.
-const advance=(h,ball,reach)=>{const c=mid(h.green),D=dist(ball,c),P=path(h.line).filter(p=>dist(p,c)<D-20&&dist(ball,p)<=reach&&dist(p,c)>15);
- for(let i=P.length-1;i>=0;i--)if(dry(h,P[i])&&dist(ball,P[i])>reach*.5)return P[i];return P[P.length-1]||c};
-const layup=(h,ball,fav,reach)=>{const c=mid(h.green),D=dist(ball,c);if(D<fav+40)return null;const ok=path(h.line).filter(p=>dist(ball,p)<=reach&&dist(ball,p)>30&&dist(p,c)<D&&dry(h,p));
+const dry=(h,p,gap=12)=>!h.water.some(w=>near(p,w,gap));
+// like(a,b) is how far a shot from a to b plays, wind and temperature included.
+// Long clubs run out about 20 yards after landing, irons about 8.
+const rolls=(h,a,p)=>dry(h,at(p,ang(a,p),dist(a,p)>=180?20:8),4);
+// Furthest dry spot on the center line the club can reach, 20 yards clear of water if possible.
+const advance=(h,ball,reach,like=dist)=>{const c=mid(h.green),D=dist(ball,c),P=path(h.line).filter(p=>dist(p,c)<D-20&&dist(p,c)>15&&like(ball,p)<=reach);
+ for(const gap of[20,12])for(let i=P.length-1;i>=0;i--)if(dist(ball,P[i])>reach*.5&&dry(h,P[i],gap)&&rolls(h,ball,P[i]))return P[i];return P[P.length-1]||c};
+const layup=(h,ball,fav,reach,like=dist)=>{const c=mid(h.green),D=dist(ball,c);if(D<fav+40)return null;const ok=path(h.line).filter(p=>dist(ball,p)>30&&dist(p,c)<D&&like(ball,p)<=reach&&dry(h,p)&&rolls(h,ball,p));
  return ok.length?ok.reduce((b,p)=>Math.abs(dist(p,c)-fav)<Math.abs(dist(b,c)-fav)?p:b):null};
+// Where to hit from here: the green if it's in reach, otherwise as far as is safe, but not into an awkward half wedge.
+const next=(h,ball,reach,fav,like=dist)=>{const c=mid(h.green);if(like(ball,c)<=reach+5)return c;
+ const far=advance(h,ball,reach,like);if(dist(far,c)>=fav-25)return far;const l=layup(h,ball,fav,reach,like);return l&&Math.abs(dist(l,c)-fav)<25?l:far};
+// The whole hole from here. first is the current target; every later shot leaves the driver in the bag.
+const plan=(h,ball,first,clubs,fav,like=dist)=>{const c=mid(h.green),out=[],fw=clubs.filter(x=>!/^driver/i.test(x[0])),bag=fw.length?fw:clubs;let a=ball,b=first;
+ if(inside(ball,h.green))return out;
+ for(let i=0;i<7;i++){const d=dist(a,b),pl=like(a,b);out.push({to:b,d,pl,club:pick(i?bag:clubs,pl),left:dist(b,c)});if(inside(b,h.green))break;a=b;b=next(h,a,bag[0][1],fav,like)}
+ return out};
 const myPars=(H,target)=>{const x=target-H.reduce((s,h)=>s+h.par,0),b=Math.floor(x/18),r=x-b*18;return H.map(h=>h.par+b+(h.si<=r?1:0))};
-globalThis.G={dist,ang,at,norm,mid,inside,near,wind,plays,drift,pick,missFix,along,tee,advance,layup,dry,myPars};
+globalThis.G={dist,ang,at,norm,mid,inside,near,wind,plays,drift,pick,missFix,along,tee,advance,layup,next,plan,dry,myPars};
 }
 // GPS fix to a hole's local yards.
 G.local=(h,lat,lon)=>{const X=(lon-GEO.lon)*GEO.kx-h.o[0],Y=(lat-GEO.lat)*GEO.ky-h.o[1];return[X*h.o[3]-Y*h.o[2],X*h.o[2]+Y*h.o[3]]};
