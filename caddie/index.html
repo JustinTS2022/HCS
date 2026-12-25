@@ -42,7 +42,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 #nums>div:last-child b{white-space:nowrap}
 #aim{border-top:1px solid var(--line);padding-top:12px;margin-top:14px;color:var(--mute);font-size:15px}#aim b{font-size:19px;line-height:1.3;display:flex;align-items:center;gap:8px;color:var(--ink)}#aim b::before{content:"";width:18px;height:4px;background:var(--aim);box-shadow:0 0 0 1px #0004}
 #plan{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}#legs{list-style:none;margin:6px 0;padding:0}#legs li{display:grid;grid-template-columns:24px 1fr auto;padding:7px 0;color:var(--mute)}#legs li:first-child{color:var(--ink);font-weight:600}
-#haz{list-style:none;padding:0;margin:12px 0 0}#haz li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);color:var(--blue)}
+#haz{list-style:none;padding:0;margin:8px 0 0}#haz li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 #res{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}#res button{padding:6px 2px;font-size:14px;line-height:1.2}#res small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
 .step{display:grid;grid-template-columns:1fr 48px 52px 48px;align-items:center;gap:6px}.step b{text-align:center;font-size:22px}.step button{font-size:20px;font-weight:400}
 #warn{background:var(--soft);padding:10px 12px;border-radius:6px}
@@ -54,7 +54,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
  <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
  <div id="views"><button id="vhole">Whole hole</button><button id="vball">To green</button><button id="mvball">Move ball</button><button id="gps" hidden>GPS on</button></div></div>
 <div id="shot">
- <div id="nums"></div><div id="aim"></div><div id="plan"><h2 id="planhead"></h2><ol id="legs"></ol><p id="plansum" class="mute"></p></div><ul id="haz"></ul>
+ <div id="nums"></div><div id="aim"></div><div id="plan"><h2 id="planhead"></h2><ol id="legs"></ol><p id="plansum" class="mute"></p></div><h2 id="hazhead" style="margin-top:16px"></h2><p class="mute">On the map: front–carry. A + means it is too long to carry.</p><ul id="haz"></ul>
  <p id="landwarn" class="mute" style="margin-top:8px"></p>
  <div class="row" style="margin-top:12px"><button id="lay">Lay up</button><button id="gogreen">Aim at green</button></div>
  <p id="laytxt" class="mute" style="margin-top:8px"></p>
@@ -100,12 +100,12 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 <div class="sec"><h2>Your round</h2><label>Tees<select id="tee"></select></label><label>Score you'd be happy with<input id="goal" type="number" inputmode="numeric" min="71" max="160"></label><label>Favorite wedge distance to leave yourself<input id="fav" type="number" inputmode="numeric" min="30" max="160"></label>
 <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input id="fixon" type="checkbox" style="width:24px;min-height:24px;margin:0;accent-color:var(--ink)"> Adjust my aim for wind and my miss</label></div>
 <div class="sec"><h2>Start over</h2><p class="mute">Clears scores, shots and answers. Keeps your clubs.</p><button id="reset">Clear the round</button></div>
-<div class="sec mute"><p>Aerial photo, June 2026 archive: Esri, Vantor, Earthstar Geographics, and the GIS User Community. Greens, ponds and hole lines are traced from it by eye, good to a few yards. Other water: © OpenStreetMap contributors (ODbL). Yardages, pars and handicaps: GolfPass. Live wind: National Weather Service, Harlingen airport (KHRL), with the Dec 24 forecast as backup. Wind, temperature and drift are rules of thumb.</p><p id="sync"></p></div></section>
+<div class="sec mute"><p>Aerial photo, June 2026 archive: Esri, Vantor, Earthstar Geographics, and the GIS User Community. Greens, bunkers, ponds and hole lines are traced from it by eye, good to a few yards. Other water: © OpenStreetMap contributors (ODbL). Yardages, pars and handicaps: GolfPass. Live wind: National Weather Service, Harlingen airport (KHRL), with the Dec 24 forecast as backup. Wind, temperature and drift are rules of thumb.</p><p id="sync"></p></div></section>
 
 <style>#tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}#tabs button{flex:1;max-width:108px;border:0;font-size:14px;padding:4px 1px}#tabs #undo{color:var(--blue)}</style>
 <nav id="tabs"><button id="undo">Undo</button><button data-t="play">Play</button><button data-t="card">Card</button><button data-t="misses">Misses</button><button data-t="gramps">Grandpa</button><button data-t="setup">Setup</button></nav>
 
-<script>LIVE=1</script><script src="course.js?v=7"></script><script src="calc.js?v=7"></script>
+<script>LIVE=1</script><script src="course.js?v=8"></script><script src="calc.js?v=8"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),r0=Math.round;
@@ -165,8 +165,15 @@ function photo(h){const B=h.box;if(!LIVE)return`<image href="img/h${h.n}.jpg" x=
 function layPhoto(h,same){const ph=$('ph');if(!LIVE||!same||!ph.firstChild){ph.innerHTML=photo(h);return}
  const cur=ph.firstChild,have=new Set([...cur.children].map(n=>n.getAttribute('href'))),t=document.createElementNS('http://www.w3.org/2000/svg','g');t.innerHTML=photo(h);
  for(const n of[...t.firstChild.children]){const u=n.getAttribute('href');if(!have.has(u))u.includes('/19/')?cur.append(n):cur.prepend(n)}}
-// Water near this shot, ignoring anything well past where it lands.
-const water=o=>o.h.water.map(p=>G.along(o.b,o.t,p,o.D+25)).filter(z=>z&&z.near<o.d+60).sort((a,b)=>a.near-b.near);
+// Hazards ahead, measured from the GPS spot, or from the ball without GPS.
+function hazards(o,view,space,n){const from=me()||o.b,ahead=[from,...(o.legs.length?o.legs.map(l=>l.to):[o.t,o.c])],aim=G.dist(from,o.t)>15?o.t:o.c,g0=G.ang(from,aim),lim=Math.max(220,(ready()?longest():240)*1.25),out=[];
+ for(const[kind,list,wide]of[['Water',o.h.water,view?75:45],['Bunker',o.h.sand,view?50:35]])for(const P of list){
+  const ok=p=>G.dist(from,p)<=lim&&Math.abs(G.norm(G.ang(from,p)-g0))<80&&G.toPath(p,ahead)<=wide&&(!view||view(p)),
+  pts=kind==='Bunker'?[G.carry(from,G.ang(from,G.mid(P)),P)].filter(r=>r&&r.f>8&&ok(r.p)):G.spots(from,P,g0,ok,space,n);
+  pts.forEach(r=>out.push({...r,kind,id:kind+list.indexOf(P),on:!!G.carry(from,g0,P),off:r.f*Math.sin((r.g-g0)*Math.PI/180)}))}
+ return out.sort((a,b)=>Math.abs(a.off)-Math.abs(b.off))}
+// If clearing it is beyond his longest club, only the front is worth knowing.
+const runs=z=>z.c-z.f>60&&z.c>(ready()?longest():240)*1.05,span=z=>runs(z)?r0(z.f)+'+':r0(z.f)+'–'+r0(z.c);
 let phKey='',hold=false,base=null,Z={k:1};const touch=new Map();let pinch=null;
 // Z.k is the zoom, Z.x and Z.y the middle of the view. Closest view is about 80 yards across.
 const kmax=()=>Math.max(1,base.w/80),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -184,20 +191,26 @@ function drawMap(o){
  if(!drag||!geo){base={x:cx-vw/2,y:-(cy+vh/2)-u0*8,w:vw,h:vh};fit()}
  const u=geo.w/W;
  const L=(a,c,w,col='#fff')=>[['#000',.45,w+1.6],[col,1,w]].map(([k,op,n])=>`<line x1="${a[0]}" y1="${-a[1]}" x2="${c[0]}" y2="${-c[1]}" stroke="${k}" stroke-opacity="${op}" stroke-width="${n*u}"/>`).join(''),
- tag=(p,t,dx=12,col='#fff')=>{const w=(String(t).length*8+12)*u,x=p[0]+(dx<0?dx*u-w:dx*u);return`<rect x="${x}" y="${-p[1]-11*u}" width="${w}" height="${22*u}" rx="${3*u}" fill="#0c0f0d" fill-opacity=".78"/><text x="${x+w/2}" y="${-p[1]+5*u}" font-size="${14*u}" font-weight="600" text-anchor="middle" fill="${col}">${t}</text>`};
+ tag=(p,t,dx=12,col='#fff')=>{const w=(String(t).length*8+12)*u,x=p[0]+(dx<0?dx*u-w:dx*u);busy.push([(x-geo.x)/u,(-p[1]-geo.y)/u-11,w/u,22]);return`<rect x="${x}" y="${-p[1]-11*u}" width="${w}" height="${22*u}" rx="${3*u}" fill="#0c0f0d" fill-opacity=".78"/><text x="${x+w/2}" y="${-p[1]+5*u}" font-size="${14*u}" font-weight="600" text-anchor="middle" fill="${col}">${t}</text>`};
  // redrawing the photo on every GPS fix would make it blink
  const key=h.n+' '+el.getAttribute('viewBox');if(key!==phKey){layPhoto(h,phKey.startsWith(h.n+' '));phKey=key}
- let s='';
+ // screen boxes already taken: buttons, readouts, the ball and the target
+ const px=p=>[(p[0]-geo.x)/u,(-p[1]-geo.y)/u],busy=[[0,0,W,72],[0,72,132,116],[W-134,72,134,110],[W-60,Hh-162,60,100],[0,Hh-60,W,60],...[b,o.t].map(p=>{const q=px(p);return[q[0]-14,q[1]-14,28,28]})];
+ let s='',haz='';
+ for(const[list,col]of[[h.water,'#4cc9ff'],[h.sand,'#ffe7a3']])for(const p of list)s+=`<polygon points="${pth(p)}" fill="none" stroke="#06202c" stroke-opacity=".55" stroke-width="${3.6*u}" stroke-linejoin="round"/><polygon points="${pth(p)}" fill="none" stroke="${col}" stroke-width="${2*u}" stroke-linejoin="round"/>`;
  s+=`<polygon points="${pth(h.green)}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${1.3*u}"/>`;
  o.legs.slice(1).forEach((g,i)=>{const a=o.legs[i].to;s+=L(a,g.to,1.2)+tag([(a[0]+g.to[0])/2,(a[1]+g.to[1])/2],r0(g.d))+(i<o.legs.length-2?`<circle cx="${g.to[0]}" cy="${-g.to[1]}" r="${4*u}" fill="#0c0f0d" stroke="#fff" stroke-width="${1.6*u}"/>`:'')});
  s+=L(b,o.t,1.8);
  if(Math.abs(o.yds(o.aim))>=2)s+=L(b,ap,2.4,'#ffd21f')+`<circle cx="${ap[0]}" cy="${-ap[1]}" r="${4*u}" fill="#ffd21f" stroke="#000" stroke-opacity=".6" stroke-width="${u}"/>`;
- // where the shot line meets water and clears it
- for(const z of water(o))if(z.side==='across')for(const v of z.near<14?[z.far]:[z.near,z.far]){const q=G.at(b,o.g,v);s+=L(G.at(q,o.g+90,7*u),G.at(q,o.g-90,7*u),2)+tag(q,r0(v),-12,'#a9d6ff')}
+ s+='<!--haz-->';
  s+=`<g class="grab" data-g="target"><circle cx="${o.t[0]}" cy="${-o.t[1]}" r="${24*u}" fill="transparent"/><circle cx="${o.t[0]}" cy="${-o.t[1]}" r="${10*u}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="${3.4*u}"/><circle cx="${o.t[0]}" cy="${-o.t[1]}" r="${10*u}" fill="none" stroke="#fff" stroke-width="${1.8*u}"/><circle cx="${o.t[0]}" cy="${-o.t[1]}" r="${1.6*u}" fill="#fff"/></g>`;
  s+=`<g class="grab" data-g="ball"><circle cx="${b[0]}" cy="${-b[1]}" r="${24*u}" fill="transparent"/><circle cx="${b[0]}" cy="${-b[1]}" r="${5*u}" fill="#fff" stroke="#000" stroke-opacity=".7" stroke-width="${1.6*u}"/></g>`;
  const m=me();if(m)s+=`<g pointer-events="none"><circle cx="${m[0]}" cy="${-m[1]}" r="${Math.max(fix.acc,8*u)}" fill="#1a73e8" fill-opacity=".18"/><circle cx="${m[0]}" cy="${-m[1]}" r="${7*u}" fill="#1a73e8" stroke="#fff" stroke-width="${2.2*u}"/></g>`;
- $('ov').innerHTML=s;
+ if(!(drag&&moved))for(const z of hazards(o,p=>{const q=px(p);return q[0]>4&&q[0]<W-4&&q[1]>4&&q[1]<Hh-4},Math.max(22,38*u),9)){
+  const t=span(z),w=t.length*7.6+10,n=px(z.p),f=runs(z)?n:px(z.q),m=[(n[0]+f[0])/2,(n[1]+f[1])/2],spot=[[m[0]-w/2,m[1]-10],[f[0]-w/2,f[1]-24],[n[0]-w/2,n[1]+5],[Math.max(n[0],f[0])+7,m[1]-10],[Math.min(n[0],f[0])-w-7,m[1]-10]].find(q=>q[0]>2&&q[0]+w<W-2&&busy.every(r=>q[0]+w+3<r[0]||q[0]-3>r[0]+r[2]||q[1]+23<r[1]||q[1]-3>r[1]+r[3]));
+  if(!spot)continue;busy.push([...spot,w,20]);const col=z.kind==='Water'?'#a9e4ff':'#ffeebd',X=geo.x+spot[0]*u,Y=geo.y+spot[1]*u,[a,c]=t.endsWith('+')?[t,'']:t.split('–');
+  haz+=(t.endsWith('+')?'':L(z.p,z.q,1.2,col))+[z.p,...(t.endsWith('+')?[]:[z.q])].map(p=>`<circle cx="${p[0]}" cy="${-p[1]}" r="${2.6*u}" fill="${col}" stroke="#000" stroke-opacity=".6" stroke-width="${.8*u}"/>`).join('')+`<rect x="${X}" y="${Y}" width="${w*u}" height="${20*u}" rx="${3*u}" fill="#0c0f0d" fill-opacity=".8"/><text x="${X+w/2*u}" y="${Y+14.5*u}" font-size="${13*u}" text-anchor="middle" fill="${col}">${a}${c&&`–<tspan font-weight="700" fill="#fff">${c}</tspan>`}</text>`}
+ $('ov').innerHTML=s.replace('<!--haz-->',haz);
 }
 function drawPlay(){
  const o=calc(),h=o.h,r=rec(),mp=pars()[h.n-1];
@@ -212,8 +225,9 @@ function drawPlay(){
  if(Math.abs(fy)>=1)why.push(`${r0(Math.abs(fy))} ${side(fy)} for your miss (${o.m.same} of the last ${o.m.n} went ${side(-fy)})`);
  if(Math.abs(wy)>=1)why.push(`${r0(Math.abs(wy))} ${side(wy)} for the wind`);
  $('aim').innerHTML=`<b>${Math.abs(y)<2?'Aim at the target':`Aim ${r0(Math.abs(y))} yards ${side(y)}`}</b>${S.set.fix?why.join(', ')||(o.m.n<3?`No miss pattern yet. Needs 3 logged full swings, you have ${o.m.n}.`:'No consistent miss to correct.'):'Aim adjusting is off in Setup.'}`;
- const hz=water(o);
- $('haz').innerHTML=hz.map(z=>`<li><span>Water ${z.side==='across'?'across the line':z.side+(z.gap<3?', beside the line':', '+r0(z.gap)+' yards off line')}</span><span>${r0(z.near)} to ${r0(z.far)}</span></li>`).join('')||'<li><span>No mapped water near this line</span></li>';
+ const hz=hazards(o,null,15,8).reduce((a,z)=>{const g=a.find(g=>g[0].id===z.id);g?g.push(z):a.push([z]);return a},[]).map(g=>({...g[0],f:Math.min(...g.map(z=>z.f)),c:Math.max(...g.map(z=>z.c))})).slice(0,6).sort((a,b)=>a.f-b.f);
+ $('hazhead').textContent=`Hazards from ${m?'where you stand':'your ball'}`;
+ $('haz').innerHTML=hz.map(z=>`<li><span>${z.kind} ${z.on?'on your line':r0(Math.abs(z.off))+' yards '+(z.off<0?'left':'right')}</span><span>${runs(z)?`${r0(z.f)} front, too long to carry`:`${r0(z.f)} front, <b>${r0(z.c)} carry</b>`}</span></li>`).join('')||'<li><span>No mapped water or bunkers near this shot</span></li>';
  const ap=G.at(o.b,o.g+o.aim,o.d),wet=p=>h.water.some(w=>G.near(p,w,5));
  $('landwarn').textContent=wet(o.t)?'Your target is in or beside water. Move it.':wet(ap)&&Math.abs(y)>=2?'A dead straight ball on the aim line finishes in water. Pick a safer target.':'';
  const L0=ready()&&G.layup(h,o.b,FAV(),longest(),like),L=L0&&G.dist(L0,o.c)<FAV()+35?L0:null;$('lay').disabled=!L;$('lay').textContent=ready()?`Lay up to ${FAV()}`:'Lay up';

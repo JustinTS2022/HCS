@@ -17,11 +17,15 @@ const missFix=(shots,yd)=>{const full=shots.filter(s=>s.d>=80),like=full.filter(
  const e=pool.map(s=>s.err).sort((a,b)=>a-b),m=n%2?e[(n-1)/2]:(e[n/2-1]+e[n/2])/2,same=pool.filter(s=>Math.sign(s.err)===Math.sign(m)&&Math.abs(s.err)>=2).length;
  if(Math.abs(m)<2||same<n*2/3)return{deg:0,n};
  return{deg:-Math.max(-8,Math.min(8,m*n/(n+2))),n,same,m}};
-// Hazards within 35 yd either side of the shot line.
-const along=(ball,to,P,max)=>{const g=ang(ball,to),pts=dense(P).map(q=>{const d=dist(ball,q),t=(ang(ball,q)-g)*R;return[d*Math.cos(t),d*Math.sin(t)]}).filter(q=>q[0]>8&&q[0]<max&&Math.abs(q[1])<35);
- if(!pts.length)return null;const a=pts.map(q=>q[0]),l=pts.map(q=>q[1]),lo=Math.min(...l),hi=Math.max(...l);
- let cross=pts;const across=lo<-2&&hi>2;if(across)cross=pts.filter(q=>Math.abs(q[1])<12);if(!cross.length)cross=pts;
- return{near:Math.min(...cross.map(q=>q[0])),far:Math.max(...cross.map(q=>q[0])),side:across?'across':(lo+hi)/2<0?'left':'right',gap:across?0:Math.min(...l.map(Math.abs))}};
+// Front and carry along one line from O. Slivers of land under 8 yards inside the hazard don't count as cleared.
+const carry=(O,g,P)=>{const dx=Math.sin(g*R),dy=Math.cos(g*R),t=[];
+ P.forEach((a,i)=>{const b=P[(i+1)%P.length],ex=b[0]-a[0],ey=b[1]-a[1],n=dx*ey-dy*ex;if(Math.abs(n)<1e-9)return;const x=a[0]-O[0],y=a[1]-O[1],s=(x*dy-y*dx)/n,d=(x*ey-y*ex)/n;if(s>=0&&s<1&&d>0)t.push(d)});
+ if(!t.length||t.length%2)return null;t.sort((a,b)=>a-b);let k=1;while(k+1<t.length&&t[k+1]-t[k]<8)k+=2;return{g,f:t[0],c:t[k],p:at(O,g,t[0]),q:at(O,g,t[k])}};
+// Several front and carry points along one hazard, the shot line g0 first, then outward from it.
+const spots=(O,P,g0,ok,space,n)=>{const out=[],add=r=>{if(r&&r.f>8&&r.c-r.f>5&&ok(r.p)&&!out.some(z=>dist(z.p,r.p)<space))out.push(r)};if(inside(O,P))return out;
+ add(carry(O,g0,P));const off=q=>Math.abs(dist(O,q)*Math.sin((ang(O,q)-g0)*R));
+ for(const q of dense(P).filter(ok).sort((a,b)=>off(a)-off(b))){if(out.length>=n)break;const r=carry(O,ang(O,q),P);if(r&&Math.abs(r.f-dist(O,q))<2)add(r)}return out};
+const toPath=(p,L)=>Math.min(...L.slice(1).map((b,i)=>{const a=L[i],x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));return dist(p,[a[0]+x*t,a[1]+y*t])}));
 const path=L=>L.slice(1).flatMap((b,i)=>{const a=L[i],n=Math.ceil(dist(a,b)/2);return Array.from({length:n},(_,k)=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}).concat([L[L.length-1]]);
 const teeSpot=(L,yds)=>{let left=yds;for(let i=L.length-1;i>0;i--){const s=dist(L[i],L[i-1]);if(left<=s||i===1){return at(L[i],ang(L[i],L[i-1]),Math.min(left,s))}left-=s}};
 const tee=(h,t)=>h.tees?.[t]||teeSpot(h.line,h.yd[t]);
@@ -43,7 +47,7 @@ const plan=(h,ball,first,clubs,fav,like=dist)=>{const c=mid(h.green),out=[],fw=c
  for(let i=0;i<7;i++){const d=dist(a,b),pl=like(a,b);out.push({to:b,d,pl,club:pick(i?bag:clubs,pl),left:dist(b,c)});if(inside(b,h.green))break;a=b;b=next(h,a,bag[0][1],fav,like)}
  return out};
 const myPars=(H,target)=>{const x=target-H.reduce((s,h)=>s+h.par,0),b=Math.floor(x/18),r=x-b*18;return H.map(h=>h.par+b+(h.si<=r?1:0))};
-globalThis.G={dist,ang,at,norm,mid,inside,near,wind,plays,drift,pick,missFix,along,tee,advance,layup,next,plan,dry,myPars};
+globalThis.G={dist,ang,at,norm,mid,inside,near,wind,plays,drift,pick,missFix,carry,spots,toPath,tee,advance,layup,next,plan,dry,myPars};
 }
 // GPS fix to a hole's local yards.
 G.local=(h,lat,lon)=>{const X=(lon-GEO.lon)*GEO.kx-h.o[0],Y=(lat-GEO.lat)*GEO.ky-h.o[1];return[X*h.o[3]-Y*h.o[2],X*h.o[2]+Y*h.o[3]]};
