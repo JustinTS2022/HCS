@@ -45,7 +45,8 @@ const layup=(h,ball,fav,reach,like=dist,can=()=>true)=>{const c=mid(h.green),D=d
 const next=(h,ball,clubs,fav,like=dist,goal=()=>mid(h.green))=>{const c=mid(h.green),reach=clubs[0][1],can=hits(clubs);if(like(ball,c)<=reach+5)return goal(ball);
  const far=advance(h,ball,reach,like,can);const left=dist(far,c);if(left>=fav-25||left<=35&&dist(ball,far)<190)return far;const l=layup(h,ball,fav,reach,like,can);return l&&Math.abs(dist(l,c)-fav)<25?l:far};
 // The whole hole from here. first is the current target; every later shot leaves the driver in the bag.
-const plan=(h,ball,first,clubs,fav,like=dist,goal)=>{const c=mid(h.green),out=[],fw=clubs.filter(x=>!/^driver/i.test(x[0])),bag=fw.length?fw:clubs;let a=ball,b=first;
+const noDriver=clubs=>{const f=clubs.filter(x=>!/^driver/i.test(x[0]));return f.length?f:clubs};
+const plan=(h,ball,first,clubs,fav,like=dist,goal,bag=noDriver(clubs))=>{const c=mid(h.green),out=[];let a=ball,b=first;
  if(inside(ball,h.green))return out;
  for(let i=0;i<7;i++){const d=dist(a,b),pl=like(a,b);out.push({to:b,d,pl,club:pick(i?bag:clubs,pl),left:dist(b,c)});if(inside(b,h.green))break;a=b;b=next(h,a,bag,fav,like,goal)}
  return out};
@@ -69,7 +70,19 @@ const learn=(shots,club,yd)=>{const v=shots.filter(s=>s.c===club&&s.a&&Math.abs(
 const xy=(lat,lon)=>[(lon-GEO.lon)*GEO.kx,(lat-GEO.lat)*GEO.ky];
 // Standing on the next tee: within 25 yards of one, and closer to it than to the green just played.
 const onNextTee=(cur,nx,lat,lon)=>{const p=G.local(nx,lat,lon),t=Math.min(...['Black','Blue','White','Gold'].map(k=>dist(p,tee(nx,k)))),q=G.local(cur,lat,lon);return t<=25&&!inside(q,cur.green)&&t<Math.min(...dense(cur.green).map(e=>dist(q,e)))};
-globalThis.G={hits,width,oval,depth,pinSpot,fat,learn,xy,onNextTee,dist,ang,at,norm,mid,inside,near,wind,plays,drift,pick,missFix,carry,spots,toPath,tee,advance,layup,next,plan,dry,myPars};
+// Share of his usual spread that finds water, sand, or (on the last shot) misses the green.
+const trouble=(h,a,s,deg)=>{const g=ang(a,s.to),x=s.d*Math.tan(deg*R),y=Math.max(5,s.d*.06);let n=0,w=0,sd=0,off=0;
+ for(const i of[-1,-.5,0,.5,1])for(const j of[-1,0,1]){const q=at(at(s.to,g+90,x*i),g,y*j),k=Math.abs(i)===1?.6:1;n+=k;if(h.water.some(P=>inside(q,P)))w+=k;else if(h.sand.some(P=>inside(q,P)))sd+=k;else if(!inside(q,h.green))off+=k}
+ for(const i of[-.5,0,.5]){const q=at(at(a,g,s.d*.8),g+90,x*i);n+=.6;if(h.water.some(P=>inside(q,P)))w+=.6} // about 1 in 8 comes up 20% short
+ return{water:w/n,sand:sd/n,off:off/n}};
+// The lowest-risk way to the green in at most budget shots: spare strokes buy shorter clubs, but only where that cuts the risk.
+// Never shorter than about a 7 iron from far out, and never a layup when one iron reaches. first = a target he chose himself.
+const easy=(h,ball,clubs,fav,like,goal,budget,wide,first)=>{const fw=noDriver(clubs),top=clubs[0][1],long=L=>{const k=L.filter(x=>x[1]>=top*.65);return(k.length?k:L.slice(0,1)).slice(0,4).map(x=>L.slice(L.indexOf(x)))};
+ const fast=plan(h,ball,first||next(h,ball,clubs,fav,like,goal),clubs,fav,like,goal);if(fast.length<2&&!first&&like(ball,mid(h.green))<=fw[0][1]+5||fast.length>=budget)return{legs:fast,fast};
+ const cost=L=>{let a=ball,t=0;L.forEach((s,i)=>{const r=trouble(h,a,s,wide(s.club[1])),last=i===L.length-1;t+=.3+r.water*1.6+r.sand*.4+(s.pl/top)**2*.35+(last?r.off*.4+(L.length>1?Math.abs(s.pl-fav)*.004:0):0);a=s.to});return t};let best=fast,low=cost(fast);
+ for(const A of first?[clubs]:long(clubs)){const f=first||next(h,ball,A,fav,like,goal);for(const B of long(fw)){const L=plan(h,ball,f,A,fav,like,goal,B);if(!L.length||L.length>budget||!inside(L[L.length-1].to,h.green))continue;const k=cost(L);if(k<low-1e-9){low=k;best=L}}}
+ return{legs:best,fast}};
+globalThis.G={easy,trouble,hits,width,oval,depth,pinSpot,fat,learn,xy,onNextTee,dist,ang,at,norm,mid,inside,near,wind,plays,drift,pick,missFix,carry,spots,toPath,tee,advance,layup,next,plan,dry,myPars};
 }
 // GPS fix to a hole's local yards.
 G.local=(h,lat,lon)=>{const X=(lon-GEO.lon)*GEO.kx-h.o[0],Y=(lat-GEO.lat)*GEO.ky-h.o[1];return[X*h.o[3]-Y*h.o[2],X*h.o[2]+Y*h.o[3]]};

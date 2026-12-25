@@ -107,6 +107,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 <div class="sec"><h2>What your shots say</h2><p class="mute">Measured carry, with wind and roll taken out.</p><div id="learns"></div></div>
 <div class="sec"><h2>Your round</h2><label>Tees<select id="tee"></select></label><label>Score you'd be happy with<input id="goal" type="number" inputmode="numeric" min="70" max="160"></label><label>Favorite wedge distance to leave yourself<input id="fav" type="number" inputmode="numeric" min="30" max="160"></label>
 <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input id="fixon" type="checkbox" style="width:24px;min-height:24px;margin:0;accent-color:var(--ink)"> Adjust my aim for wind and my miss</label>
+<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input id="easyon" type="checkbox" style="width:24px;min-height:24px;margin:0;accent-color:var(--ink)"> Safe plan: use my spare shots to hit shorter clubs</label>
 <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input id="tiredon" type="checkbox" style="width:24px;min-height:24px;margin:0;accent-color:var(--ink)"> Ease distances after hole 12, up to 3%</label>
 <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input id="helpon" type="checkbox" style="width:24px;min-height:24px;margin:0;accent-color:var(--ink)"> With GPS, change holes for me and ask when I'm at my ball</label></div>
 <div class="sec"><h2>Start over</h2><p class="mute">Clears scores, shots and answers. Keeps your clubs.</p><button id="reset">Clear the round</button></div>
@@ -116,7 +117,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 <style>#tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}#tabs button{flex:1;max-width:108px;border:0;font-size:14px;padding:4px 1px}#tabs #undo{color:var(--blue)}</style>
 <nav id="tabs"><button id="undo">Undo</button><button data-t="play">Play</button><button data-t="card">Card</button><button data-t="misses">Misses</button><button data-t="gramps">Stories</button><button data-t="setup">Setup</button></nav>
 
-<script>LIVE=1</script><script src="course.js?v=14"></script><script src="calc.js?v=14"></script>
+<script>LIVE=1</script><script src="course.js?v=15"></script><script src="calc.js?v=15"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),r0=Math.round;
@@ -183,13 +184,16 @@ async function getAir(){try{const r=await fetch('https://api.weather.gov/station
 function wx(){const s=S.set;if(!s.auto)return s;if(air&&Date.now()-air.t<54e5)return{...air,live:true};const d=new Date(),day=d.getMonth()===11&&d.getDate()===25,h=day?Math.max(8,Math.min(17,d.getHours())):11,f=FORECAST[h];return{temp:f[0],mph:f[1],dir:f[2]}}
 const ball=()=>rec().ball||G.tee(H(),S.set.tee);
 const ready=()=>clubs().length>0,FAV=()=>{const a=clubs();return S.set.fav??(a[a.length-3]||a[a.length-1]||[0,100])[1]};
-const longest=()=>bag()[0][1],autoTarget=()=>ready()?G.next(H(),ball(),bag(),FAV(),like,goal):G.pinSpot(H(),pin());
+const longest=()=>bag()[0][1],autoTarget=()=>ready()?(safe()&&route().legs[0]?.to)||G.next(H(),ball(),bag(),FAV(),like,goal):G.pinSpot(H(),pin());
+const safe=()=>S.set.easy??who==='me';
+let routes={};const route=first=>{const h=H(),b=ball(),r=rec(),w=wx(),left=pars()[h.n-1]-2-r.shots.length-(r.pen||0),k=JSON.stringify([who,h.n,b,first,left,bag(),FAV(),w.dir,w.mph,w.temp,lie(),tired(),pin(),allShots().map(s=>s.err)]);
+ if(!routes[k]){if(Object.keys(routes).length>40)routes={};routes[k]=G.easy(h,b,bag(),FAV(),like,goal,left,usual,first)}return routes[k]};
 // With a club picked by hand, the target sits where that club carries, in the direction he chose.
 const target=()=>{const t=rec().target||autoTarget(),c=club&&clubs().find(x=>x[0]===club);if(!c)return t;const b=ball(),g=G.ang(b,t);return G.at(b,g,c[1]*100/like(b,G.at(b,g,100)))};
 function calc(){
  const h=H(),b=ball(),t=target(),c=G.mid(h.green),d=G.dist(b,t),g=G.ang(b,t),w=wx(),v=G.wind(w.dir??0,w.dir==null?0:w.mph,h.brg+g),flat=G.plays(d,v.head,w.temp,80),pl=flat*(1+tired())*(1+LIES[lie()][1]),cs=bag(),k=!ready()?['No club set',Math.round(pl)]:clubs().find(x=>x[0]===club)||G.pick(cs,pl),
  dr=d>=40?G.drift(v.cross):0,m=G.missFix(allShots(),k[1]),fix=S.set.fix&&d>=80?m.deg:0,wa=S.set.fix?-dr:0,aim=fix+wa;
- return{h,b,t,c,d,g,w,v,flat,pl,cs,k,wide:usual(k[1]),legs:ready()?G.plan(h,b,t,cs,FAV(),like,goal):[],dr,m,fix,wa,aim,D:G.dist(b,c),left:G.dist(t,c),yds:x=>d*Math.tan(x*Math.PI/180)};
+ return{h,b,t,c,d,g,w,v,flat,pl,cs,k,wide:usual(k[1]),legs:!ready()?[]:safe()?route(rec().target||club?t:undefined).legs:G.plan(h,b,t,cs,FAV(),like,goal),dr,m,fix,wa,aim,D:G.dist(b,c),left:G.dist(t,c),yds:x=>d*Math.tan(x*Math.PI/180)};
 }
 const pth=P=>P.map(p=>p[0]+','+-p[1]).join(' ');
 // The private copy ships its own crops. The hosted copy streams the same photo from Esri's archive.
@@ -286,6 +290,7 @@ function drawPlay(){
  $('planhead').textContent=!N?'You are on the green':taken?`New plan: ${on(N)} to the green`:`Plan: ${on(N)} to the green`;
  $('legs').innerHTML=o.legs.map((g,i)=>`<li><span>${taken+i+1}</span><span>${g.d<30?'Chip':esc((i?g.club:o.k)[0])}, ${r0(g.d)} yards</span><span>${i===N-1?'on the green':'leaves '+r0(g.left)}</span></li>`).join('');
  $('plansum').textContent=`Two putts makes ${total}. `+(sp>0?`That is ${sp} under your par of ${mp}, so you can afford the safe shot.`:sp===0?`That is your par.`:`That is ${-sp} over your par. Take the simple shot and stop it there.`);
+ if(safe()&&!r.target&&!club&&N){const f=route().fast,note=sp>0?`Two putts makes ${total}, ${sp} under your par of ${mp}, so you still have ${on(sp)} to spare.`:`Two putts makes your par of ${mp}, with nothing to spare.`;if(o.legs!==f)$('plansum').textContent=`Safe plan. ${note} The longer clubs would be ${f.map((g,i)=>g.d<30?'chip':g.club[0]).join(', then ')}.`;else if(sp>0)$('plansum').textContent=note}
  if(document.activeElement!==$('club')){const a=clubs(),k=a.map(c=>c[0]+c[1]).join();if($('club').dataset.k!==k){$('club').dataset.k=k;$('club').innerHTML='<option value="">Auto</option>'+a.map(c=>`<option value="${esc(c[0])}">${esc(c[0])} ${c[1]}</option>`).join('')}$('club').value=club||''}
  $('logsas').textContent=ready()?`This logs as ${o.k[0]}. If you hit something else, change Club at the top first.`:'';
  $('plan').hidden=!ready();$('club').disabled=!ready();$('warn').hidden=S.set.mine&&ready();$('warntxt').textContent=S.set.eight?`Only your 8 iron (${S.set.eight}) is confirmed. The rest are estimated from it.`:'Enter your 8 iron to get club picks and a plan. Distances to the green work now.';
@@ -331,7 +336,7 @@ function drawQs(){$('qs').innerHTML=QS.map((q,i)=>`<div class="sec"><label for="
 function drawSetup(){
  $('clubs').innerHTML=S.set.clubs.map((c,i)=>`<div><input id="cn${i}" data-cn="${i}" value="${esc(c[0])}" aria-label="Club name"><input id="cy${i}" data-cy="${i}" type="number" inputmode="numeric" value="${esc(c[1]||'')}" aria-label="Carry yards"><button data-cx="${i}" aria-label="Remove club">×</button></div>`).join('');
  $('eight').value=S.set.clubs.find(c=>/^8 ?i/i.test(c[0])&&(S.set.eight||S.set.mine))?.[1]??'';$('tee').innerHTML=Object.keys(HOLES[0].yd).map(t=>`<option value="${t}">${t}, ${HOLES.reduce((s,h)=>s+h.yd[t],0)} yards</option>`).join('');
- $('tee').value=S.set.tee;$('goal').value=S.set.goal;$('fav').value=S.set.fav??'';$('fav').placeholder=ready()?`Using ${FAV()} from your wedges`:'For example, your full wedge';$('noclubs').hidden=S.set.clubs.length>0;$('fixon').checked=S.set.fix;$('tiredon').checked=S.set.tired!==false;$('helpon').checked=S.set.helper!==false;$('learns').innerHTML=S.set.clubs.map(c=>[c,G.learn(allShots(),c[0],c[1])]).filter(x=>x[1]).map(([c,l])=>`<div class="cmp" style="text-align:left;grid-template-columns:1fr auto"><span>${esc(c[0])}: ${l.yd} carry over ${l.n} shots. Yours says ${c[1]}.</span>${l.yd===c[1]?'<span></span>':`<button data-l="${esc(c[0])}">Use ${l.yd}</button>`}</div>`).join('')||'<p class="mute">Fills in after three shots with a club from a good lie, logged with GPS or on the map.</p>';
+ $('tee').value=S.set.tee;$('goal').value=S.set.goal;$('fav').value=S.set.fav??'';$('fav').placeholder=ready()?`Using ${FAV()} from your wedges`:'For example, your full wedge';$('noclubs').hidden=S.set.clubs.length>0;$('fixon').checked=S.set.fix;$('easyon').checked=safe();$('tiredon').checked=S.set.tired!==false;$('helpon').checked=S.set.helper!==false;$('learns').innerHTML=S.set.clubs.map(c=>[c,G.learn(allShots(),c[0],c[1])]).filter(x=>x[1]).map(([c,l])=>`<div class="cmp" style="text-align:left;grid-template-columns:1fr auto"><span>${esc(c[0])}: ${l.yd} carry over ${l.n} shots. Yours says ${c[1]}.</span>${l.yd===c[1]?'<span></span>':`<button data-l="${esc(c[0])}">Use ${l.yd}</button>`}</div>`).join('')||'<p class="mute">Fills in after three shots with a club from a good lie, logged with GPS or on the map.</p>';
 }
 const DRAW={play:drawPlay,card:drawCard,misses:drawMisses,gramps:drawQs,setup:drawSetup};let tab='play';
 function show(t){tab=t;for(const k in DRAW)$(k).hidden=k!==t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));DRAW[t]();scrollTo(0,0)}
@@ -405,7 +410,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  else if(d.cn!=null){S.set.clubs[+d.cn][0]=t.value;S.set.mine=true}else if(d.cy!=null){S.set.clubs[+d.cy][1]=+t.value||0;S.set.mine=true}
  else if(t.id==='goal'){if(+t.value>=70&&+t.value<=160)S.set.goal=+t.value}else if(t.id==='fav'){if(t.value==='')S.set.fav=null;else if(+t.value>=30&&+t.value<=160)S.set.fav=+t.value}
  else if(t.id==='club'){club=t.value||null;t.blur();return drawPlay()}
- else if(t.id==='tee'){S.set.tee=t.value}else if(t.id==='fixon'){S.set.fix=t.checked}else if(t.id==='tiredon'){S.set.tired=t.checked}else if(t.id==='helpon'){S.set.helper=t.checked}
+ else if(t.id==='tee'){S.set.tee=t.value}else if(t.id==='fixon'){S.set.fix=t.checked}else if(t.id==='easyon'){S.set.easy=t.checked}else if(t.id==='tiredon'){S.set.tired=t.checked}else if(t.id==='helpon'){S.set.helper=t.checked}
  else if(t.id==='gnote'){SH.notes[S.hole]=t.value;return keepSH()}
  else if(t.id==='pin'){SH.pins[S.hole]=t.value;keepSH();rec().target=null;t.blur();return drawPlay()}
  else if(t.id==='lie'){rec().lie=t.value;rec().target=null;t.blur();save(false);return drawPlay()}
