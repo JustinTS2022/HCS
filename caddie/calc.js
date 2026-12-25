@@ -12,7 +12,8 @@ const plays=(d,head,temp,base)=>d*(1+head*(head>0?.01:.005)+(base-temp)*.001);
 const drift=cross=>Math.atan(-cross*.006)/R;
 const pick=(clubs,d)=>clubs.reduce((b,c)=>Math.abs(c[1]-d)<Math.abs(b[1]-d)||(Math.abs(c[1]-d)===Math.abs(b[1]-d)&&c[1]>b[1])?c:b);
 // Consistent miss: last 6 full swings of similar length, at least 3, two thirds on one side.
-const missFix=(shots,yd)=>{const full=shots.filter(s=>s.d>=80),like=full.filter(s=>(s.cy>=190)===(yd>=190)),pool=(like.length>=3?like:full).slice(-6),n=pool.length;
+const recent=(shots,yd)=>{const full=shots.filter(s=>s.d>=80),like=full.filter(s=>(s.cy>=190)===(yd>=190));return(like.length>=3?like:full).slice(-6)};
+const missFix=(shots,yd)=>{const pool=recent(shots,yd),n=pool.length;
  if(n<3)return{deg:0,n};
  const e=pool.map(s=>s.err).sort((a,b)=>a-b),m=n%2?e[(n-1)/2]:(e[n/2-1]+e[n/2])/2,same=pool.filter(s=>Math.sign(s.err)===Math.sign(m)&&Math.abs(s.err)>=2).length;
  if(Math.abs(m)<2||same<n*2/3)return{deg:0,n};
@@ -39,15 +40,34 @@ const advance=(h,ball,reach,like=dist)=>{const c=mid(h.green),D=dist(ball,c),P=p
 const layup=(h,ball,fav,reach,like=dist)=>{const c=mid(h.green),D=dist(ball,c);if(D<fav+40)return null;const ok=path(h.line).filter(p=>dist(ball,p)>30&&dist(p,c)<D&&like(ball,p)<=reach&&dry(h,p)&&rolls(h,ball,p));
  return ok.length?ok.reduce((b,p)=>Math.abs(dist(p,c)-fav)<Math.abs(dist(b,c)-fav)?p:b):null};
 // Where to hit from here: the green if it's in reach, otherwise as far as is safe, but not into an awkward half wedge.
-const next=(h,ball,reach,fav,like=dist)=>{const c=mid(h.green);if(like(ball,c)<=reach+5)return c;
- const far=advance(h,ball,reach,like);if(dist(far,c)>=fav-25)return far;const l=layup(h,ball,fav,reach,like);return l&&Math.abs(dist(l,c)-fav)<25?l:far};
+const next=(h,ball,reach,fav,like=dist,goal=()=>mid(h.green))=>{const c=mid(h.green);if(like(ball,c)<=reach+5)return goal(ball);
+ const far=advance(h,ball,reach,like);const left=dist(far,c);if(left>=fav-25||left<=35&&dist(ball,far)<190)return far;const l=layup(h,ball,fav,reach,like);return l&&Math.abs(dist(l,c)-fav)<25?l:far};
 // The whole hole from here. first is the current target; every later shot leaves the driver in the bag.
-const plan=(h,ball,first,clubs,fav,like=dist)=>{const c=mid(h.green),out=[],fw=clubs.filter(x=>!/^driver/i.test(x[0])),bag=fw.length?fw:clubs;let a=ball,b=first;
+const plan=(h,ball,first,clubs,fav,like=dist,goal)=>{const c=mid(h.green),out=[],fw=clubs.filter(x=>!/^driver/i.test(x[0])),bag=fw.length?fw:clubs;let a=ball,b=first;
  if(inside(ball,h.green))return out;
- for(let i=0;i<7;i++){const d=dist(a,b),pl=like(a,b);out.push({to:b,d,pl,club:pick(i?bag:clubs,pl),left:dist(b,c)});if(inside(b,h.green))break;a=b;b=next(h,a,bag[0][1],fav,like)}
+ for(let i=0;i<7;i++){const d=dist(a,b),pl=like(a,b);out.push({to:b,d,pl,club:pick(i?bag:clubs,pl),left:dist(b,c)});if(inside(b,h.green))break;a=b;b=next(h,a,bag[0][1],fav,like,goal)}
  return out};
 const myPars=(H,target)=>{const x=target-H.reduce((s,h)=>s+h.par,0),b=Math.floor(x/18),r=x-b*18;return H.map(h=>h.par+b+(h.si<=r?1:0))};
-globalThis.G={dist,ang,at,norm,mid,inside,near,wind,plays,drift,pick,missFix,carry,spots,toPath,tee,advance,layup,next,plan,dry,myPars};
+// Half width of his usual spread in degrees. Starts at a typical amateur's and becomes his own by six swings.
+const width=(shots,yd)=>{const e=recent(shots,yd).map(s=>s.err),n=e.length,typ=yd>=190?7:6;if(n<3)return{deg:typ,n:0};
+ const m=e.reduce((a,b)=>a+b)/n,sd=Math.sqrt(e.reduce((a,b)=>a+(b-m)**2,0)/(n-1)),w=n/6;return{deg:typ*(1-w)+Math.max(3,Math.min(12,1.3*sd))*w,n}};
+const oval=(c,g,a,b)=>Array.from({length:28},(_,i)=>{const t=i/14*Math.PI;return at(at(c,g+90,a*Math.cos(t)),g,b*Math.sin(t))});
+// How far back on the green a point sits: 0 front, 1 back, along the approach.
+const depth=h=>{const c=mid(h.green),g=ang(h.line[h.line.length-2],c),pr=p=>dist(c,p)*Math.cos((ang(c,p)-g)*R),v=h.green.map(pr),lo=Math.min(...v),hi=Math.max(...v);
+ return{of:p=>(pr(p)-lo)/(hi-lo),spot:f=>at(c,g,lo+(hi-lo)*f)}};
+const PIN={F:[.22,0,.45],M:[.5,0,1],B:[.78,.55,1]};
+const pinSpot=(h,pin)=>pin==='F'||pin==='B'?depth(h).spot(PIN[pin][0]):mid(h.green);
+// The spot on the green where his usual spread costs least: water worst, then sand, then missing the green.
+const fat=(h,from,deg,pin='M')=>{const ref=pinSpot(h,pin),d=dist(from,ref);if(d<30)return ref;const g=ang(from,ref),a=d*Math.tan(deg*R),b=Math.max(5,d*.06),close=L=>L.filter(P=>inside(ref,P)||P.some(q=>dist(q,ref)<80)),W=close(h.water),Sd=close(h.sand),edge=dense(h.green),D=depth(h),[,lo,hi]=PIN[pin]||PIN.M,xs=h.green.map(p=>p[0]),ys=h.green.map(p=>p[1]);
+ let best=ref,low=1/0;for(let x=Math.min(...xs);x<=Math.max(...xs);x+=2.5)for(let y=Math.min(...ys);y<=Math.max(...ys);y+=2.5){const p=[x,y],f=D.of(p);if(f<lo||f>hi||!inside(p,h.green)||edge.some(q=>dist(p,q)<3))continue;
+  let s=dist(p,ref)*.02;for(const i of[-1,-.5,0,.5,1])for(const j of[-1,0,1]){const q=at(at(p,g+90,a*i),g,b*j),w=Math.abs(i)===1?.6:1;s+=w*(W.some(P=>inside(q,P))?1:Sd.some(P=>inside(q,P))?.45:inside(q,h.green)?0:.12)}
+  if(s<low){low=s;best=p}}return best};
+// Real carry for a club, from three or more measured shots off a good lie.
+const learn=(shots,club,yd)=>{const v=shots.filter(s=>s.c===club&&s.a&&Math.abs(s.a/yd-1)<.35).slice(-8).map(s=>s.a).sort((a,b)=>a-b),n=v.length;return n<3?null:{n,yd:Math.round(n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2)}};
+const xy=(lat,lon)=>[(lon-GEO.lon)*GEO.kx,(lat-GEO.lat)*GEO.ky];
+// Standing on the next tee: within 25 yards of one, and closer to it than to the green just played.
+const onNextTee=(cur,nx,lat,lon)=>{const p=G.local(nx,lat,lon),t=Math.min(...['Black','Blue','White','Gold'].map(k=>dist(p,tee(nx,k)))),q=G.local(cur,lat,lon);return t<=25&&!inside(q,cur.green)&&t<Math.min(...dense(cur.green).map(e=>dist(q,e)))};
+globalThis.G={width,oval,depth,pinSpot,fat,learn,xy,onNextTee,dist,ang,at,norm,mid,inside,near,wind,plays,drift,pick,missFix,carry,spots,toPath,tee,advance,layup,next,plan,dry,myPars};
 }
 // GPS fix to a hole's local yards.
 G.local=(h,lat,lon)=>{const X=(lon-GEO.lon)*GEO.kx-h.o[0],Y=(lat-GEO.lat)*GEO.ky-h.o[1];return[X*h.o[3]-Y*h.o[2],X*h.o[2]+Y*h.o[3]]};
