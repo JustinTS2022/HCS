@@ -35,7 +35,8 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 #wind{right:10px;padding:6px 10px;font-size:14px;display:grid;justify-items:center;line-height:1.25}#wind i{font-style:normal;font-size:13px;color:#8fc3ff}
 #views{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px}
 #views button{flex:1;font-size:14px;color:#fff;background:#0c0f0dc7;border-color:transparent;padding:4px}#views button[aria-pressed=true]{background:#fff;color:#141615}
-#hint{position:absolute;left:10px;right:10px;bottom:64px;background:#0c0f0de6;border-radius:6px;padding:10px;text-align:center}
+#zoom{position:absolute;right:10px;bottom:64px;display:grid;gap:6px}#zoom button{width:44px;height:44px;padding:0;font-size:24px;font-weight:400;color:#fff;background:#0c0f0dc7;border-color:transparent}
+#hint{position:absolute;left:10px;right:64px;bottom:64px;background:#0c0f0de6;border-radius:6px;padding:10px;text-align:center}
 #shot{padding:16px}#nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #nums b{display:block;font-size:30px;line-height:1.1}#nums span{font-size:14px;color:var(--mute)}
 #nums>div:last-child b{white-space:nowrap}
@@ -50,6 +51,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 <div id="mapbox"><div id="top"><button id="prev" aria-label="Previous hole">‹</button><div><h1 id="hname"></h1><p id="hinfo"></p></div><button id="next" aria-label="Next hole">›</button></div>
  <svg id="map" role="img" aria-label="Aerial photo of the hole. Tap to set your target."><g id="ph"></g><g id="ov"></g></svg>
  <div id="fmb"></div><button id="wind" aria-label="Edit wind"></button><div id="hint" hidden></div>
+ <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
  <div id="views"><button id="vhole">Whole hole</button><button id="vball">To green</button><button id="mvball">Move ball</button><button id="gps" hidden>GPS on</button></div></div>
 <div id="shot">
  <div id="nums"></div><div id="aim"></div><div id="plan"><h2 id="planhead"></h2><ol id="legs"></ol><p id="plansum" class="mute"></p></div><ul id="haz"></ul>
@@ -94,7 +96,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 
 <section id="setup" hidden><div class="hd"><h1 id="sethead">Your numbers</h1><p>Start with your 8 iron. The rest of the bag fills in from it, then fix any club you know.</p></div>
 <style>#clubs{display:grid;gap:8px}#clubs>div{display:grid;grid-template-columns:1fr 96px 48px;gap:8px}label{display:block;font-size:15px}label>*{margin-top:4px}</style>
-<div class="sec" style="border:0"><h2>Club distances</h2><p class="mute">Carry in yards, on a normal hit, in warm weather.</p><div class="row" style="align-items:end"><label>8 iron carry<input id="eight" type="number" inputmode="numeric" min="50" max="220"></label><button id="fill">Fill in my bag</button></div><p class="mute" id="filltxt" role="status"></p><div id="clubs"></div><button id="addclub">Add a club</button></div>
+<div class="sec" style="border:0"><h2>Club distances</h2><p class="mute">Carry in yards, on a normal hit, in warm weather.</p><div class="row" style="align-items:end"><label>8 iron carry<input id="eight" type="number" inputmode="numeric" min="50" max="220"></label><button id="fill">Fill in my bag</button></div><p class="mute" id="filltxt" role="status"></p><p class="mute" id="noclubs">No clubs yet. Enter your 8 iron, or add clubs one at a time.</p><div id="clubs"></div><button id="addclub">Add a club</button></div>
 <div class="sec"><h2>Your round</h2><label>Tees<select id="tee"></select></label><label>Score you'd be happy with<input id="goal" type="number" inputmode="numeric" min="71" max="160"></label><label>Favorite wedge distance to leave yourself<input id="fav" type="number" inputmode="numeric" min="30" max="160"></label>
 <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input id="fixon" type="checkbox" style="width:24px;min-height:24px;margin:0;accent-color:var(--ink)"> Adjust my aim for wind and my miss</label></div>
 <div class="sec"><h2>Start over</h2><p class="mute">Clears scores, shots and answers. Keeps your clubs.</p><button id="reset">Clear the round</button></div>
@@ -103,7 +105,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 <style>#tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}#tabs button{flex:1;max-width:108px;border:0;font-size:14px;padding:4px 1px}#tabs #undo{color:var(--blue)}</style>
 <nav id="tabs"><button id="undo">Undo</button><button data-t="play">Play</button><button data-t="card">Card</button><button data-t="misses">Misses</button><button data-t="gramps">Grandpa</button><button data-t="setup">Setup</button></nav>
 
-<script>LIVE=1</script><script src="course.js?v=6"></script><script src="calc.js?v=6"></script>
+<script>LIVE=1</script><script src="course.js?v=7"></script><script src="calc.js?v=7"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),r0=Math.round;
@@ -114,9 +116,12 @@ const CLUBS=(eight=145)=>[['Driver',240],['3 wood',220],['4 hybrid',200],['5 iro
 const fresh=()=>({hole:1,holes:{}});
 // Dad's link is ?dad: his own storage key, so it stays separate even on one phone.
 const LIVE=!!globalThis.LIVE,WHO=LIVE&&/^\?dad\b/i.test(location.search)?'Dad':'',KEY='tb-caddie-1'+(WHO&&'-dad');
-let S={t:0,...fresh(),set:{tee:WHO?'White':'Blue',goal:WHO?95:90,eight:WHO?null:145,fav:100,fix:true,auto:true,dir:157.5,mph:7,temp:59,mine:false,clubs:CLUBS()}},isNew=true;
+let S={t:0,...fresh(),set:{tee:WHO?'White':'Blue',goal:WHO?95:90,eight:WHO?null:145,fav:WHO?null:100,fix:true,auto:true,dir:157.5,mph:7,temp:59,mine:false,clubs:CLUBS()}},isNew=true;
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.set){S=d;isNew=false}}catch{}
-if(!WHO)S.set.eight??=145;if(!S.set.mine)S.set.clubs=CLUBS(S.set.eight||145);
+if(!WHO)S.set.eight??=145;
+// Dad's first saves held my clubs and my 100 yard wedge. Drop them once.
+else if(!S.set.own){if(S.set.fav===100)S.set.fav=null;S.set.own=true}
+if(!S.set.mine)S.set.clubs=S.set.eight?CLUBS(S.set.eight):[];
 let view='hole',mode='target',club=null,doc=null,busy=false,again=false,geo,fix=null,watch=null;
 let hist=[];try{hist=JSON.parse(localStorage.getItem(KEY+'-undo'))||[]}catch{}
 const snap=()=>JSON.stringify({hole:S.hole,holes:S.holes});let last=snap();
@@ -125,6 +130,9 @@ const undoState=()=>{$('undo').disabled=!hist.length};
 // Saves here at once, then to the private online copy.
 async function push(){if(!doc)return;if(busy){again=true;return}busy=true;try{await doc.set(JSON.parse(JSON.stringify(S)));$('sync').textContent='Saved on this phone and to your account.'}catch{$('sync').textContent='Saved on this phone. The online copy will retry on your next change.'}busy=false;if(again){again=false;push()}}
 // Every change is undoable. Typed answers and moving between holes are not steps of their own.
+// Another tab or window saved something newer: take it instead of writing over it.
+function pull(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d?.set&&d.t>S.t){S=d;last=snap();hist=JSON.parse(localStorage.getItem(KEY+'-undo'))||[];DRAW[tab]();undoState()}}catch{}}
+addEventListener('storage',e=>{if(e.key===KEY)pull()});addEventListener('focus',pull);addEventListener('pageshow',pull);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 let tm;function save(step=true){S.t=Date.now();const now=snap();if(step&&JSON.stringify(JSON.parse(last).holes)!==JSON.stringify(S.holes)){hist.push(last);hist=hist.slice(-40);try{localStorage.setItem(KEY+'-undo',JSON.stringify(hist))}catch{}undoState()}last=now;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}clearTimeout(tm);tm=setTimeout(push,800)}
 
 const H=()=>HOLES[S.hole-1],rec=(n=S.hole)=>S.holes[n]??={shots:[]},clubs=()=>S.set.clubs.filter(c=>c[1]>0).sort((a,b)=>b[1]-a[1]);
@@ -138,12 +146,13 @@ let air=null;
 async function getAir(){try{const r=await fetch('https://api.weather.gov/stations/KHRL/observations?limit=8',{signal:AbortSignal.timeout(15000)});if(r.ok)air=G.obs(await r.json(),Date.now())||air}catch{}if(tab==='play'&&!hold)drawPlay()}
 function wx(){const s=S.set;if(!s.auto)return s;if(air&&Date.now()-air.t<54e5)return{...air,live:true};const d=new Date(),day=d.getMonth()===11&&d.getDate()===25,h=day?Math.max(8,Math.min(17,d.getHours())):11,f=FORECAST[h];return{temp:f[0],mph:f[1],dir:f[2]}}
 const ball=()=>rec().ball||G.tee(H(),S.set.tee);
-const longest=()=>bag()[0][1],autoTarget=()=>G.next(H(),ball(),longest(),S.set.fav,like);
+const ready=()=>clubs().length>0,FAV=()=>{const a=clubs();return S.set.fav??(a[a.length-3]||a[a.length-1]||[0,100])[1]};
+const longest=()=>bag()[0][1],autoTarget=()=>ready()?G.next(H(),ball(),longest(),FAV(),like):G.mid(H().green);
 const target=()=>rec().target||autoTarget();
 function calc(){
- const h=H(),b=ball(),t=target(),c=G.mid(h.green),d=G.dist(b,t),g=G.ang(b,t),w=wx(),v=G.wind(w.dir??0,w.dir==null?0:w.mph,h.brg+g),pl=G.plays(d,v.head,w.temp,80),cs=bag(),k=clubs().find(x=>x[0]===club)||G.pick(cs,pl),
+ const h=H(),b=ball(),t=target(),c=G.mid(h.green),d=G.dist(b,t),g=G.ang(b,t),w=wx(),v=G.wind(w.dir??0,w.dir==null?0:w.mph,h.brg+g),pl=G.plays(d,v.head,w.temp,80),cs=bag(),k=!ready()?['No club set',Math.round(pl)]:clubs().find(x=>x[0]===club)||G.pick(cs,pl),
  dr=d>=40?G.drift(v.cross):0,m=G.missFix(allShots(),k[1]),fix=S.set.fix&&d>=80?m.deg:0,wa=S.set.fix?-dr:0,aim=fix+wa;
- return{h,b,t,c,d,g,w,v,pl,cs,k,legs:G.plan(h,b,t,cs,S.set.fav,like),dr,m,fix,wa,aim,D:G.dist(b,c),left:G.dist(t,c),yds:x=>d*Math.tan(x*Math.PI/180)};
+ return{h,b,t,c,d,g,w,v,pl,cs,k,legs:ready()?G.plan(h,b,t,cs,FAV(),like):[],dr,m,fix,wa,aim,D:G.dist(b,c),left:G.dist(t,c),yds:x=>d*Math.tan(x*Math.PI/180)};
 }
 const pth=P=>P.map(p=>p[0]+','+-p[1]).join(' ');
 // The private copy ships its own crops. The hosted copy streams the same photo from Esri's archive.
@@ -152,22 +161,32 @@ function photo(h){const B=h.box;if(!LIVE)return`<image href="img/h${h.n}.jpg" x=
  let s='';const X=P.map(p=>p[0]+tx),Y=P.map(p=>p[1]+ty);
  for(let i=Math.floor(Math.min(...X)/k);i<=Math.max(...X)/k;i++)for(let j=Math.floor(Math.min(...Y)/k);j<=Math.max(...Y)/k;j++)s+=`<image href="https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/32246/${20-k}/${j}/${i}" x="${(i*k-tx)*256}" y="${(j*k-ty)*256}" width="${256*k+1}" height="${256*k+1}" onerror="this.remove()"/>`;
  return`<g transform="matrix(${[a,b,c,d,e,f]})">${s}</g>`}
+// Zooming adds tiles instead of starting over, with sharper ones on top, so the photo never blanks.
+function layPhoto(h,same){const ph=$('ph');if(!LIVE||!same||!ph.firstChild){ph.innerHTML=photo(h);return}
+ const cur=ph.firstChild,have=new Set([...cur.children].map(n=>n.getAttribute('href'))),t=document.createElementNS('http://www.w3.org/2000/svg','g');t.innerHTML=photo(h);
+ for(const n of[...t.firstChild.children]){const u=n.getAttribute('href');if(!have.has(u))u.includes('/19/')?cur.append(n):cur.prepend(n)}}
 // Water near this shot, ignoring anything well past where it lands.
 const water=o=>o.h.water.map(p=>G.along(o.b,o.t,p,o.D+25)).filter(z=>z&&z.near<o.d+60).sort((a,b)=>a.near-b.near);
-let phKey='',hold=false;
+let phKey='',hold=false,base=null,Z={k:1};const touch=new Map();let pinch=null;
+// Z.k is the zoom, Z.x and Z.y the middle of the view. Closest view is about 80 yards across.
+const kmax=()=>Math.max(1,base.w/80),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function fit(){Z.k=clamp(Z.k,1,kmax());if(Z.k===1){geo=base;Z={k:1}}else{const w=base.w/Z.k,h=base.h/Z.k;Z.x=clamp(Z.x,base.x+w/2,base.x+base.w-w/2);Z.y=clamp(Z.y,base.y+h/2,base.y+base.h-h/2);geo={x:Z.x-w/2,y:Z.y-h/2,w,h}}
+ // zoomed in, one finger moves the map; otherwise it scrolls the page
+ $('map').style.touchAction=Z.k>1?'none':'pan-y';$('zout').disabled=Z.k===1;$('zin').disabled=Z.k>=kmax()-.01;$('map').setAttribute('viewBox',[geo.x,geo.y,geo.w,geo.h].join(' '))}
+function zoom(f){if(Z.k===1){const t=target();Z.x=t[0];Z.y=-t[1]}Z.k*=f;fit();drawPlay()}
 // Don't redraw under a finger, or the tap is lost.
 addEventListener('pointerdown',()=>{hold=true},true);for(const x of['pointerup','pointercancel'])addEventListener(x,()=>{hold=false},true);
 function drawMap(o){
  const el=$('map'),W=el.clientWidth||380,Hh=el.clientHeight||420,h=o.h,b=o.b,ap=G.at(b,o.g+o.aim,o.d);
  let P=view==='hole'&&mode!=='mark'?[...h.line,...h.green,b]:mode==='mark'?[b,o.t]:[b,o.t,...h.green];
  let x0=Math.min(...P.map(p=>p[0])),x1=Math.max(...P.map(p=>p[0])),y0=Math.min(...P.map(p=>p[1])),y1=Math.max(...P.map(p=>p[1]));
- const pad=mode==='mark'?40:12,ht=(y1-y0)+pad*2,wd=(x1-x0)+pad*2,u0=Math.max(ht/(Hh-150),wd/W,.2),u=drag&&geo?geo.w/W:u0,vw=u*W,vh=u*Hh,cx=(x0+x1)/2,cy=(y0+y1)/2;
- if(!drag||!geo)geo={x:cx-vw/2,y:-(cy+vh/2)-u*8,w:vw,h:vh};
- el.setAttribute('viewBox',[geo.x,geo.y,geo.w,geo.h].join(' '));
+ const pad=mode==='mark'?40:12,ht=(y1-y0)+pad*2,wd=(x1-x0)+pad*2,u0=Math.max(ht/(Hh-150),wd/W,.2),vw=u0*W,vh=u0*Hh,cx=(x0+x1)/2,cy=(y0+y1)/2;
+ if(!drag||!geo){base={x:cx-vw/2,y:-(cy+vh/2)-u0*8,w:vw,h:vh};fit()}
+ const u=geo.w/W;
  const L=(a,c,w,col='#fff')=>[['#000',.45,w+1.6],[col,1,w]].map(([k,op,n])=>`<line x1="${a[0]}" y1="${-a[1]}" x2="${c[0]}" y2="${-c[1]}" stroke="${k}" stroke-opacity="${op}" stroke-width="${n*u}"/>`).join(''),
  tag=(p,t,dx=12,col='#fff')=>{const w=(String(t).length*8+12)*u,x=p[0]+(dx<0?dx*u-w:dx*u);return`<rect x="${x}" y="${-p[1]-11*u}" width="${w}" height="${22*u}" rx="${3*u}" fill="#0c0f0d" fill-opacity=".78"/><text x="${x+w/2}" y="${-p[1]+5*u}" font-size="${14*u}" font-weight="600" text-anchor="middle" fill="${col}">${t}</text>`};
  // redrawing the photo on every GPS fix would make it blink
- const key=h.n+el.getAttribute('viewBox');if(key!==phKey){$('ph').innerHTML=photo(h);phKey=key}
+ const key=h.n+' '+el.getAttribute('viewBox');if(key!==phKey){layPhoto(h,phKey.startsWith(h.n+' '));phKey=key}
  let s='';
  s+=`<polygon points="${pth(h.green)}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${1.3*u}"/>`;
  o.legs.slice(1).forEach((g,i)=>{const a=o.legs[i].to;s+=L(a,g.to,1.2)+tag([(a[0]+g.to[0])/2,(a[1]+g.to[1])/2],r0(g.d))+(i<o.legs.length-2?`<circle cx="${g.to[0]}" cy="${-g.to[1]}" r="${4*u}" fill="#0c0f0d" stroke="#fff" stroke-width="${1.6*u}"/>`:'')});
@@ -188,7 +207,7 @@ function drawPlay(){
  const rot=(o.w.dir??0)+180-h.brg;
  $('wind').innerHTML=`<svg width="24" height="24" viewBox="-15 -15 30 30"><path ${o.w.dir==null||o.w.mph<1?'opacity="0"':''} transform="rotate(${rot})" d="M0-13 7-3H1.5V13H-1.5V-3H-7Z" fill="#fff"/></svg><b>${r0(o.w.mph)} mph</b><span>${o.w.dir==null?'Variable':o.w.mph<1?'Calm':DIRS[r0(o.w.dir/22.5)%16]}, ${r0(o.w.temp)}°</span>${o.w.gust?`<span>Gusts ${r0(o.w.gust)}</span>`:''}<i>${o.w.live?'Airport '+new Date(o.w.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):S.set.auto?'Forecast':'Your entry'}</i>`;
  const over=o.pl-o.cs[0][1];
- $('nums').innerHTML=`<div><b>${r0(o.d)}</b><span>to target</span></div><div><b>${r0(o.pl)}</b><span>plays like</span></div><div><b>${esc(o.k[0])}</b><span>${over>8&&o.k===o.cs[0]?r0(over)+' short':'your '+o.k[1]}</span></div>`;
+ $('nums').innerHTML=`<div><b>${r0(o.d)}</b><span>to target</span></div><div><b>${r0(o.pl)}</b><span>plays like</span></div><div><b>${ready()?esc(o.k[0]):'–'}</b><span>${!ready()?'add your clubs':over>8&&o.k===o.cs[0]?r0(over)+' short':'your '+o.k[1]}</span></div>`;
  const side=x=>x<0?'left':'right',y=o.yds(o.aim),fy=o.yds(o.fix),wy=o.yds(o.wa),why=[];
  if(Math.abs(fy)>=1)why.push(`${r0(Math.abs(fy))} ${side(fy)} for your miss (${o.m.same} of the last ${o.m.n} went ${side(-fy)})`);
  if(Math.abs(wy)>=1)why.push(`${r0(Math.abs(wy))} ${side(wy)} for the wind`);
@@ -197,14 +216,14 @@ function drawPlay(){
  $('haz').innerHTML=hz.map(z=>`<li><span>Water ${z.side==='across'?'across the line':z.side+(z.gap<3?', beside the line':', '+r0(z.gap)+' yards off line')}</span><span>${r0(z.near)} to ${r0(z.far)}</span></li>`).join('')||'<li><span>No mapped water near this line</span></li>';
  const ap=G.at(o.b,o.g+o.aim,o.d),wet=p=>h.water.some(w=>G.near(p,w,5));
  $('landwarn').textContent=wet(o.t)?'Your target is in or beside water. Move it.':wet(ap)&&Math.abs(y)>=2?'A dead straight ball on the aim line finishes in water. Pick a safer target.':'';
- const L0=G.layup(h,o.b,S.set.fav,longest(),like),L=L0&&G.dist(L0,o.c)<S.set.fav+35?L0:null;$('lay').disabled=!L;$('lay').textContent=`Lay up to ${S.set.fav}`;
- if(L){const ld=G.dist(o.b,L),lk=G.pick(o.cs,like(o.b,L)),lv=G.dist(L,o.c);$('laytxt').textContent=`Layup: hit ${lk[0]} ${r0(ld)} yards, leaving ${r0(lv)}.${like(o.b,o.c)>longest()+8?' The green is out of reach from here.':''}`}else $('laytxt').textContent=L0?`Too far out to leave ${S.set.fav} yet. Hit this one for position.`:`Inside layup range. Go at the green.`;
+ const L0=ready()&&G.layup(h,o.b,FAV(),longest(),like),L=L0&&G.dist(L0,o.c)<FAV()+35?L0:null;$('lay').disabled=!L;$('lay').textContent=ready()?`Lay up to ${FAV()}`:'Lay up';
+ if(L){const ld=G.dist(o.b,L),lk=G.pick(o.cs,like(o.b,L)),lv=G.dist(L,o.c);$('laytxt').textContent=`Layup: hit ${lk[0]} ${r0(ld)} yards, leaving ${r0(lv)}.${like(o.b,o.c)>longest()+8?' The green is out of reach from here.':''}`}else $('laytxt').textContent=!ready()?'':L0?`Too far out to leave ${FAV()} yet. Hit this one for position.`:`Inside layup range. Go at the green.`;
  const taken=r.shots.length+(r.pen||0),N=o.legs.length,total=taken+N+2,sp=mp-total,on=n=>n===1?'1 shot':n+' shots';
  $('planhead').textContent=!N?'You are on the green':taken?`New plan: ${on(N)} to the green`:`Plan: ${on(N)} to the green`;
  $('legs').innerHTML=o.legs.map((g,i)=>`<li><span>${taken+i+1}</span><span>${g.d<30?'Chip':esc((i?g.club:o.k)[0])}, ${r0(g.d)} yards</span><span>${i===N-1?'on the green':'leaves '+r0(g.left)}</span></li>`).join('');
  $('plansum').textContent=`Two putts makes ${total}. `+(sp>0?`That is ${sp} under your par of ${mp}, so you can afford the safe shot.`:sp===0?`That is your par.`:`That is ${-sp} over your par. Take the simple shot and stop it there.`);
  if(document.activeElement!==$('club')){const a=clubs(),k=a.map(c=>c[0]+c[1]).join();if($('club').dataset.k!==k){$('club').dataset.k=k;$('club').innerHTML=a.map(c=>`<option value="${esc(c[0])}">${esc(c[0])}, ${c[1]} yards</option>`).join('')}$('club').value=o.k[0]}
- $('warn').hidden=S.set.mine;$('warntxt').textContent=S.set.eight?`Only your 8 iron (${S.set.eight}) is confirmed. The rest are estimated from it.`:'These are not your clubs yet. Enter your 8 iron first.';
+ $('plan').hidden=$('club').parentElement.hidden=!ready();$('warn').hidden=S.set.mine&&ready();$('warntxt').textContent=S.set.eight?`Only your 8 iron (${S.set.eight}) is confirmed. The rest are estimated from it.`:'Enter your 8 iron to get club picks and a plan. Distances to the green work now.';
  $('mvball').textContent=m?'Ball to me':'Move ball';$('vhole').setAttribute('aria-pressed',view==='hole');$('vball').setAttribute('aria-pressed',view==='ball');$('mvball').setAttribute('aria-pressed',mode==='ball');$('mark').setAttribute('aria-pressed',mode==='mark');
  if(mode!=='target'){clearTimeout(st);$('hint').hidden=false;$('hint').textContent=mode==='mark'?'Tap where the ball finished':'Tap where your ball is now'}
  $('gps').hidden=!LIVE;$('gps').textContent=watch!=null?'GPS off':'GPS on';$('here').hidden=!m;undoState();
@@ -247,12 +266,12 @@ function drawQs(){$('qs').innerHTML=QS.map((q,i)=>`<div class="sec"><label for="
 function drawSetup(){
  $('clubs').innerHTML=S.set.clubs.map((c,i)=>`<div><input id="cn${i}" data-cn="${i}" value="${esc(c[0])}" aria-label="Club name"><input id="cy${i}" data-cy="${i}" type="number" inputmode="numeric" value="${esc(c[1]||'')}" aria-label="Carry yards"><button data-cx="${i}" aria-label="Remove club">×</button></div>`).join('');
  $('eight').value=S.set.clubs.find(c=>/^8 ?i/i.test(c[0])&&(S.set.eight||S.set.mine))?.[1]??'';$('tee').innerHTML=Object.keys(HOLES[0].yd).map(t=>`<option value="${t}">${t}, ${HOLES.reduce((s,h)=>s+h.yd[t],0)} yards</option>`).join('');
- $('tee').value=S.set.tee;$('goal').value=S.set.goal;$('fav').value=S.set.fav;$('fixon').checked=S.set.fix;
+ $('tee').value=S.set.tee;$('goal').value=S.set.goal;$('fav').value=S.set.fav??'';$('fav').placeholder=ready()?`Using ${FAV()} from your wedges`:'For example, your full wedge';$('noclubs').hidden=S.set.clubs.length>0;$('fixon').checked=S.set.fix;
 }
 const DRAW={play:drawPlay,card:drawCard,misses:drawMisses,gramps:drawQs,setup:drawSetup};let tab='play';
 function show(t){tab=t;for(const k in DRAW)$(k).hidden=k!==t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));DRAW[t]();scrollTo(0,0)}
 function undo(){const p=hist.pop();if(!p)return;const x=JSON.parse(p),ans={};for(const n in S.holes)if(S.holes[n].ans!=null)ans[n]=S.holes[n].ans;
- S.hole=x.hole;S.holes=x.holes;for(const n in ans)rec(+n).ans=ans[n];mode='target';club=null;$('hint').hidden=true;try{localStorage.setItem(KEY+'-undo',JSON.stringify(hist))}catch{}save(false);DRAW[tab]();undoState()}
+ if(x.hole!==S.hole)Z={k:1};S.hole=x.hole;S.holes=x.holes;for(const n in ans)rec(+n).ans=ans[n];mode='target';club=null;$('hint').hidden=true;try{localStorage.setItem(KEY+'-undo',JSON.stringify(hist))}catch{}save(false);DRAW[tab]();undoState()}
 // GPS: only on the hosted copy, since Claude's page frame blocks location.
 const me=()=>{if(!fix)return null;const p=G.local(H(),fix.lat,fix.lon);return G.dist(p,G.mid(H().green))<900?p:null};
 const gpsOff=()=>{navigator.geolocation.clearWatch(watch);watch=null;fix=null;S.set.gps=false;save(false)};
@@ -261,22 +280,32 @@ function gps(){if(watch!=null){gpsOff();return drawPlay()}
  watch=navigator.geolocation.watchPosition(p=>{const first=!fix;fix={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy*1.09361};if(first)say(me()?'GPS is live. Distances are from where you stand.':'GPS is on. It takes over when you are on this hole.');if(tab==='play'&&!hold)drawPlay()},
  e=>{if(e.code===1){gpsOff();say('Location is blocked. Allow it for this site in your browser settings, then tap GPS again.');drawPlay()}else{fix=null;say('No GPS signal yet. Still trying.');if(tab==='play'&&!hold)drawPlay()}},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});drawPlay()}
 let st;function say(t){clearTimeout(st);$('hint').textContent=t;$('hint').hidden=false;st=setTimeout(()=>{if(mode==='target')$('hint').hidden=true},5000)}
-function go(n){S.hole=(n+17)%18+1;view='hole';mode='target';club=null;save();show('play')}
+function go(n){Z={k:1};S.hole=(n+17)%18+1;view='hole';mode='target';club=null;save();show('play')}
 function log(deg,end){
  const o=calc(),r=rec(),res=end?G.norm(G.ang(o.b,end)-o.g):deg;
  r.shots.push({t:Date.now(),c:o.k[0],cy:o.k[1],d:o.d,res:+res.toFixed(1),err:+(res-o.aim-o.dr).toFixed(1),from:o.b});
  if(r.shots.length===1&&o.h.par>3&&!r.fw&&deg===0)r.fw='H';
- r.ball=end||G.at(o.b,o.g+res,o.d);r.target=null;club=null;mode='target';view='ball';save();drawPlay();
+ r.ball=end||G.at(o.b,o.g+res,o.d);r.target=null;club=null;mode='target';view='ball';Z={k:1};save();drawPlay();
  const n=calc();say(`Shot ${r.shots.length} logged. ${n.legs.length?`Next: ${n.d<30?'chip':n.k[0]}, ${r0(n.d)} yards.`:'You are on the green.'}`);
 }
 // map input
 const pt=e=>{const b=$('map').getBoundingClientRect();return[geo.x+(e.clientX-b.left)/b.width*geo.w,-(geo.y+(e.clientY-b.top)/b.height*geo.h)]};
 let drag=null,moved=false;
 const map=$('map');
-map.addEventListener('touchstart',e=>{if(mode==='target'&&e.target.closest('.grab'))e.preventDefault()},{passive:false});
-map.addEventListener('pointerdown',e=>{moved=false;const g=e.target.closest('.grab');if(g&&mode==='target'){drag={k:g.dataset.g,x:e.clientX,y:e.clientY};map.setPointerCapture(e.pointerId)}});
-map.addEventListener('pointermove',e=>{if(!drag)return;if(!moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;moved=true;rec()[drag.k]=pt(e);drawPlay()});
-map.addEventListener('pointerup',()=>{const d=drag;drag=null;if(d&&moved){save();drawPlay()}});map.addEventListener('pointercancel',()=>{drag=null});
+map.addEventListener('touchstart',e=>{if(e.touches.length>1||mode==='target'&&e.target.closest('.grab'))e.preventDefault()},{passive:false});
+map.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});map.addEventListener('gesturestart',e=>e.preventDefault());
+const spread=()=>{const[a,b]=[...touch.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2}},yard=p=>{const b=map.getBoundingClientRect();return[geo.x+(p.x-b.left)/b.width*geo.w,geo.y+(p.y-b.top)/b.height*geo.h]};
+// keep the ground under the fingers while the scale changes
+function hang(at,p,k){const b=map.getBoundingClientRect();Z.k=clamp(k,1,kmax());const w=base.w/Z.k,h=base.h/Z.k;Z.x=at[0]-(p.x-b.left)/b.width*w+w/2;Z.y=at[1]-(p.y-b.top)/b.height*h+h/2;fit()}
+map.addEventListener('pointerdown',e=>{if(e.isPrimary)touch.clear();touch.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(touch.size===2){if(drag&&moved)save();drag=null;moved=true;const s=spread();pinch={d:s.d,k:Z.k,at:yard(s)};return}if(touch.size>2)return;
+ moved=false;pinch=null;const g=e.target.closest('.grab');if(!(g&&mode==='target')){if(Z.k>1){const p={x:e.clientX,y:e.clientY};pinch={pan:p,at:yard(p)};map.setPointerCapture(e.pointerId)}return}{drag={k:g.dataset.g,x:e.clientX,y:e.clientY};map.setPointerCapture(e.pointerId)}});
+map.addEventListener('pointermove',e=>{if(touch.has(e.pointerId))touch.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinch&&touch.size===2&&pinch.d){const s=spread();return hang(pinch.at,s,pinch.k*s.d/pinch.d)}
+ if(pinch?.pan&&touch.size===1){const p={x:e.clientX,y:e.clientY};if(!moved&&Math.hypot(p.x-pinch.pan.x,p.y-pinch.pan.y)<6)return;moved=true;return hang(pinch.at,p,Z.k)}
+ if(!drag)return;if(!moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;moved=true;rec()[drag.k]=pt(e);drawPlay()});
+const lift=e=>{touch.delete(e.pointerId);if(pinch){if(moved)drawPlay();pinch=null}};
+map.addEventListener('pointerup',e=>{const d=drag;drag=null;if(d&&moved){save();drawPlay()}lift(e)});map.addEventListener('pointercancel',e=>{drag=null;lift(e)});
 map.addEventListener('click',e=>{if(moved){moved=false;return}const p=pt(e);if(mode!=='target')$('hint').hidden=true;if(mode==='mark')return log(null,p);if(mode==='ball'){rec().ball=p;rec().target=null;mode='target'}else rec().target=p;save();drawPlay()});
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,tr[data-h]');if(!b)return;const d=b.dataset,r=rec();
@@ -284,13 +313,13 @@ document.addEventListener('click',e=>{
  if(d.s){const k=d.s,base=k==='score'?pars()[S.hole-1]:k==='putts'?2:0;r[k]=r[k]==null&&k!=='pen'?base:Math.max(k==='score'?1:0,(r[k]||0)+ +d.d);save();return drawPlay()}
  if(d.f){r.fw=r.fw===d.f?null:d.f;save();return drawPlay()}
  if(d.cx!=null){if(S.set.clubs.length>2){S.set.clubs.splice(+d.cx,1);S.set.mine=true;save()}return drawSetup()}
- const A={prev:()=>go(S.hole-1),next:()=>go(S.hole+1),vhole:()=>{view='hole';drawPlay()},vball:()=>{view='ball';drawPlay()},mvball:()=>{const m=me();if(m){r.ball=m;r.target=null;view='ball';save();return drawPlay()}mode=mode==='ball'?'target':'ball';$('hint').hidden=true;drawPlay()},mark:()=>{mode=mode==='mark'?'target':'mark';$('hint').hidden=true;view=mode==='mark'?'ball':view;drawPlay();if(mode==='mark')$('mapbox').scrollIntoView({block:'start'})},
- undo,gps,here:()=>{const m=me();if(m)log(null,m)},lay:()=>{const L=G.layup(H(),ball(),S.set.fav,longest(),like);if(L){r.target=L;save();drawPlay()}},gogreen:()=>{r.target=G.mid(H().green);save();drawPlay()},gosetup:()=>show('setup'),
+ const A={prev:()=>go(S.hole-1),next:()=>go(S.hole+1),zin:()=>zoom(1.6),zout:()=>zoom(1/1.6),vhole:()=>{Z={k:1};view='hole';drawPlay()},vball:()=>{Z={k:1};view='ball';drawPlay()},mvball:()=>{const m=me();if(m){r.ball=m;r.target=null;view='ball';save();return drawPlay()}mode=mode==='ball'?'target':'ball';$('hint').hidden=true;drawPlay()},mark:()=>{Z={k:1};mode=mode==='mark'?'target':'mark';$('hint').hidden=true;view=mode==='mark'?'ball':view;drawPlay();if(mode==='mark')$('mapbox').scrollIntoView({block:'start'})},
+ undo,gps,here:()=>{const m=me();if(m)log(null,m)},lay:()=>{const L=ready()&&G.layup(H(),ball(),FAV(),longest(),like);if(L){r.target=L;save();drawPlay()}},gogreen:()=>{r.target=G.mid(H().green);save();drawPlay()},gosetup:()=>show('setup'),
  wind:()=>{const w=$('windedit');w.hidden=!w.hidden;const x=wx();$('wdir').value=r0((x.dir??0)/22.5)%16*22.5;$('wmph').value=r0(x.mph);$('wtemp').value=r0(x.temp);if(!w.hidden)w.scrollIntoView({block:'center'})},wauto:()=>{S.set.auto=true;save();$('windedit').hidden=true;drawPlay();if(LIVE)getAir()},
  fill:()=>{const v=Math.round(+$('eight').value);if(!(v>=50&&v<=220)){$('filltxt').textContent='Enter a carry between 50 and 220 yards.';return}
   if(S.set.mine&&!b.dataset.sure){b.dataset.sure=1;$('filltxt').textContent='This replaces every club distance you entered. Tap again to do it.';return}
   delete b.dataset.sure;S.set.eight=v;S.set.mine=false;S.set.clubs=CLUBS(v);save(false);drawSetup();$('filltxt').textContent='Bag filled in from your 8 iron. Change any club below.'},
- addclub:()=>{S.set.clubs.push(['New club',0]);save();drawSetup()},
+ addclub:()=>{S.set.clubs.push(['New club',0]);S.set.mine=true;save();drawSetup()},
  reset:()=>{if(b.dataset.sure){S={...S,...fresh()};save();delete b.dataset.sure;b.textContent='Round cleared'}else{b.dataset.sure=1;b.textContent='Tap again to clear everything'}},
  copy:async()=>{const t=QS.map((q,i)=>S.holes[i+1]?.ans?`${q}\n${S.holes[i+1].ans}`:'').filter(Boolean).join('\n\n');if(!t){b.textContent='No answers yet';return}try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copy was blocked. Select the text instead.'}}};
  A[b.id]?.();
@@ -298,11 +327,13 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(t.id==='ans'){rec().ans=t.value}else if(d.a){rec(+d.a).ans=t.value}
  else if(d.cn!=null){S.set.clubs[+d.cn][0]=t.value;S.set.mine=true}else if(d.cy!=null){S.set.clubs[+d.cy][1]=+t.value||0;S.set.mine=true}
- else if(t.id==='goal'){if(+t.value>=71&&+t.value<=160)S.set.goal=+t.value}else if(t.id==='fav'){if(+t.value>=30&&+t.value<=160)S.set.fav=+t.value}
+ else if(t.id==='goal'){if(+t.value>=71&&+t.value<=160)S.set.goal=+t.value}else if(t.id==='fav'){if(t.value==='')S.set.fav=null;else if(+t.value>=30&&+t.value<=160)S.set.fav=+t.value}
  else if(t.id==='club'){club=t.value;t.blur();return drawPlay()}
  else if(t.id==='tee'){S.set.tee=t.value}else if(t.id==='fixon'){S.set.fix=t.checked}
  else if(['wdir','wmph','wtemp'].includes(t.id)){S.set.auto=false;S.set.dir=+$('wdir').value;S.set.mph=Math.max(0,Math.min(50,+$('wmph').value||0));S.set.temp=+$('wtemp').value||60;save(false);return drawPlay()}
  else return;save(false)});
+// Typing the 8 iron is enough; the button is only needed to replace clubs he already edited.
+$('eight').addEventListener('change',()=>{if(!S.set.mine&&$('eight').value)$('fill').click()});
 $('wdir').innerHTML=DIRS.map((d,i)=>`<option value="${i*22.5}">${d}</option>`).join('');
 // keep every aerial in memory in case the signal drops
 if(!LIVE)globalThis.imgs=HOLES.map(h=>{const i=new Image();i.src=`img/h${h.n}.jpg`;return i});
