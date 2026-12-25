@@ -18,9 +18,12 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 .sec{padding:18px 16px;border-top:1px solid var(--line)}.sec>*+*{margin-top:10px}
 .row{display:flex;gap:8px}.row>*{flex:1}.mute{color:var(--mute);font-size:14px}
 [hidden]{display:none!important}
+#who{position:sticky;top:0;z-index:4;display:flex;gap:6px;padding:6px 10px;background:var(--bg);border-bottom:1px solid var(--line)}#who button{flex:1}
+#play.paw{display:flex;flex-direction:column}#play.paw>#mapbox{order:-2;flex:none}#play.paw>#scorebox{order:-1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 
+<div id="who" role="group" aria-label="Whose round" hidden></div>
 <section id="play">
 <style>
 #mapbox{position:relative;height:56vh;min-height:380px;background:#3b4631;overflow:hidden;color:#fff}
@@ -39,7 +42,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 #hint{position:absolute;left:10px;right:64px;bottom:64px;background:#0c0f0de6;border-radius:6px;padding:10px;text-align:center}
 #shot{padding:16px}#nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #nums b{display:block;font-size:30px;line-height:1.1}#nums span{font-size:14px;color:var(--mute)}
-#nums>div:last-child b{white-space:nowrap}
+#nums b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#legs span{overflow:hidden;text-overflow:ellipsis}
 #aim{border-top:1px solid var(--line);padding-top:12px;margin-top:14px;color:var(--mute);font-size:15px}#aim b{font-size:19px;line-height:1.3;display:flex;align-items:center;gap:8px;color:var(--ink)}#aim b::before{content:"";width:18px;height:4px;background:var(--aim);box-shadow:0 0 0 1px #0004}
 #plan{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}#legs{list-style:none;margin:6px 0;padding:0}#legs li{display:grid;grid-template-columns:24px 1fr auto;padding:7px 0;color:var(--mute)}#legs li:first-child{color:var(--ink);font-weight:600}
 #haz{list-style:none;padding:0;margin:8px 0 0}#haz li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
@@ -69,13 +72,13 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
  <button id="mark" style="width:100%">Tap it on the map</button>
  <p class="mute" id="shots"></p></div>
 <div class="sec"><h2>About this hole</h2><p id="about"></p><p><b>Safe miss: </b><span id="miss"></span></p></div>
-<div class="sec"><h2>Score this hole</h2>
+<div class="sec" id="scorebox"><h2>Score this hole</h2>
  <div class="step"><span>Score</span><button data-s="score" data-d="-1" aria-label="Score down">−</button><b id="score"></b><button data-s="score" data-d="1" aria-label="Score up">+</button></div>
  <div class="step"><span>Putts</span><button data-s="putts" data-d="-1" aria-label="Putts down">−</button><b id="putts"></b><button data-s="putts" data-d="1" aria-label="Putts up">+</button></div>
  <div class="step"><span>Penalty strokes</span><button data-s="pen" data-d="-1" aria-label="Penalties down">−</button><b id="pen"></b><button data-s="pen" data-d="1" aria-label="Penalties up">+</button></div>
  <div id="fwrow"><p>Fairway</p><div class="row"><button data-f="L">Left</button><button data-f="H">Hit</button><button data-f="R">Right</button></div></div>
  <p id="gir" class="mute"></p></div>
-<div class="sec"><h2>Ask Grandpa</h2><p id="q"></p><textarea id="ans" rows="3" aria-label="Grandpa's answer" placeholder="His answer, in his words"></textarea></div>
+<div class="sec"><h2>Ask PawPaw</h2><p id="q"></p><textarea id="ans" rows="3" aria-label="PawPaw's answer" placeholder="His answer, in his words"></textarea></div>
 <div class="sec"><a id="gmap" style="color:var(--blue)">Open this green in Google Maps</a></div>
 </section>
 
@@ -84,6 +87,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 .hd{padding:24px 16px 16px}.hd h1{font-size:28px;line-height:1.15;font-weight:600}.hd p{margin-top:6px;color:var(--mute)}
 .cmp{display:grid;grid-template-columns:1fr 1.3fr 1fr;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);text-align:center}.cmp b{font-size:21px}.cmp.win0>b:first-child,.cmp.win1>b:last-child{color:var(--blue)}</style>
 <div class="hd"><h1 id="tot"></h1><p id="totsub"></p></div>
+<div class="sec" id="sharebox" hidden><h2>Keep both phones the same</h2><p class="mute">Text this link after you update PawPaw. Opening it adds any holes that are newer.</p><button id="share" style="width:100%"></button><p id="sharemsg" role="status"></p></div>
 <div class="sec" style="border:0"><table><thead><tr><th>Hole<th>Par<th>Mine<th>Score<th>Putts<th>Fwy<th>GIR<th>Pen</tr></thead><tbody id="rows"></tbody></table></div>
 <div class="sec"><h2>Front nine against back nine</h2><div id="cmp"></div><p class="mute" id="cmptxt"></p></div>
 </section>
@@ -92,7 +96,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 <svg id="fan" style="width:100%;height:340px;display:block;background:var(--soft)" role="img" aria-label="Where each shot finished against its target"></svg>
 <div class="sec"><h2>Shots</h2><div id="mlist"></div></div></section>
 
-<section id="gramps" hidden><div class="hd"><h1>Eighteen questions for Grandpa</h1><p>One per hole. Answers save as you type.</p></div><div id="qs"></div><div class="sec"><button id="copy" style="width:100%">Copy all answers</button></div></section>
+<section id="gramps" hidden><div class="hd"><h1>Eighteen questions for PawPaw</h1><p>One per hole. Answers save as you type.</p></div><div id="qs"></div><div class="sec"><button id="copy" style="width:100%">Copy all answers</button></div></section>
 
 <section id="setup" hidden><div class="hd"><h1 id="sethead">Your numbers</h1><p>Start with your 8 iron. The rest of the bag fills in from it, then fix any club you know.</p></div>
 <style>#clubs{display:grid;gap:8px}#clubs>div{display:grid;grid-template-columns:1fr 96px 48px;gap:8px}label{display:block;font-size:15px}label>*{margin-top:4px}</style>
@@ -103,37 +107,47 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 <div class="sec mute"><p>Aerial photo, June 2026 archive: Esri, Vantor, Earthstar Geographics, and the GIS User Community. Greens, bunkers, ponds and hole lines are traced from it by eye, good to a few yards. Other water: © OpenStreetMap contributors (ODbL). Yardages, pars and handicaps: GolfPass. Live wind: National Weather Service, Harlingen airport (KHRL), with the Dec 24 forecast as backup. Wind, temperature and drift are rules of thumb.</p><p id="sync"></p></div></section>
 
 <style>#tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}#tabs button{flex:1;max-width:108px;border:0;font-size:14px;padding:4px 1px}#tabs #undo{color:var(--blue)}</style>
-<nav id="tabs"><button id="undo">Undo</button><button data-t="play">Play</button><button data-t="card">Card</button><button data-t="misses">Misses</button><button data-t="gramps">Grandpa</button><button data-t="setup">Setup</button></nav>
+<nav id="tabs"><button id="undo">Undo</button><button data-t="play">Play</button><button data-t="card">Card</button><button data-t="misses">Misses</button><button data-t="gramps">Stories</button><button data-t="setup">Setup</button></nav>
 
-<script>LIVE=1</script><script src="course.js?v=8"></script><script src="calc.js?v=8"></script>
+<script>LIVE=1</script><script src="course.js?v=9"></script><script src="calc.js?v=9"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),r0=Math.round;
-const QS=["Who taught you to play golf, and what did they get right?","What was your first set of clubs, and where did it come from?","What did Christmas morning look like when you were ten?","What was the hardest job you ever worked?","What was my dad like as a kid?","What trouble did you get into that your parents never heard about?","How did you meet Grandma?","What's the best round or best shot you remember?","What did a good day cost when you were my age?","Who was your best friend growing up, and what became of him?","What decision are you proudest of?","What would you do differently?","What did your own grandfather teach you?","What place do you wish you could show us?","What did you worry about at my age that turned out fine?","What makes a marriage or a friendship last?","What family story should never get lost?","What do you want the three of us to do together next?"];
+const QS=["Who taught you to play golf, and what did they get right?","What was your first set of clubs, and where did it come from?","What did Christmas morning look like when you were ten?","What was the hardest job you ever worked?","What were your kids like growing up?","What trouble did you get into that your parents never heard about?","How did you meet Grandma?","What's the best round or best shot you remember?","What did a good day cost when you were my age?","Who was your best friend growing up, and what became of him?","What decision are you proudest of?","What would you do differently?","What did your own grandfather teach you?","What place do you wish you could show us?","What did you worry about at my age that turned out fine?","What makes a marriage or a friendship last?","What family story should never get lost?","What do you want the three of us to do together next?"];
 const DIRS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 // A typical bag, scaled from one known 8 iron carry.
 const CLUBS=(eight=145)=>[['Driver',240],['3 wood',220],['4 hybrid',200],['5 iron',182],['6 iron',170],['7 iron',158],['8 iron',145],['9 iron',132],['PW',120],['GW',105],['SW',90],['LW',70]].map(([n,y])=>[n,Math.round(y*eight/145)]);
 const fresh=()=>({hole:1,holes:{}});
-// Dad's link is ?dad: his own storage key, so it stays separate even on one phone.
-const LIVE=!!globalThis.LIVE,WHO=LIVE&&/^\?dad\b/i.test(location.search)?'Dad':'',KEY='tb-caddie-1'+(WHO&&'-dad');
-let S={t:0,...fresh(),set:{tee:WHO?'White':'Blue',goal:WHO?95:90,eight:WHO?null:145,fav:WHO?null:100,fix:true,auto:true,dir:157.5,mph:7,temp:59,mine:false,clubs:CLUBS()}},isNew=true;
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.set){S=d;isNew=false}}catch{}
-if(!WHO)S.set.eight??=145;
-// Dad's first saves held my clubs and my 100 yard wedge. Drop them once.
-else if(!S.set.own){if(S.set.fav===100)S.set.fav=null;S.set.own=true}
-if(!S.set.mine)S.set.clubs=S.set.eight?CLUBS(S.set.eight):[];
+// The link says whose phone this is (?dad is Greg's). Either phone can also keep PawPaw's round.
+// The storage keys predate the names, so they stay as they are.
+const LIVE=!!globalThis.LIVE,NAMES={me:'Justin',dad:'Greg',pawpaw:'PawPaw'},KEYS={me:'tb-caddie-1',dad:'tb-caddie-1-dad',pawpaw:'tb-caddie-1-pawpaw'},Q=LIVE?location.search:'';
+let own='me';try{own=/^\?dad\b/i.test(Q)?'dad':/^\?pawpaw\b/i.test(Q)&&localStorage.getItem('tb-caddie-owner')==='dad'?'dad':'me';if(LIVE)localStorage.setItem('tb-caddie-owner',own)}catch{}
+let who=own,KEY,S,isNew,hist=[],last,lastSet;
+const snap=()=>JSON.stringify({hole:S.hole,holes:S.holes}),setKey=()=>JSON.stringify([S.set.tee,S.set.goal,S.set.fav,S.set.eight,S.set.clubs]);
+const readHist=()=>{try{hist=JSON.parse(localStorage.getItem(KEY+'-undo'))||[]}catch{hist=[]}},keepHist=()=>{try{localStorage.setItem(KEY+'-undo',JSON.stringify(hist))}catch{}};
+function load(p){who=p;KEY=KEYS[p];const J=p==='me';isNew=true;
+ S={t:0,...fresh(),set:{tee:{me:'Blue',dad:'White',pawpaw:'Gold'}[p],goal:{me:90,dad:95,pawpaw:100}[p],eight:J?145:null,fav:J?100:null,fix:true,auto:true,dir:157.5,mph:7,temp:59,mine:false,clubs:[]}};
+ try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.set){S=d;isNew=false}}catch{}
+ if(J)S.set.eight??=145;
+ // Greg's first saves held Justin's clubs and 100 yard wedge. Drop them once.
+ else if(!S.set.own){if(S.set.fav===100)S.set.fav=null;S.set.own=true}
+ if(!S.set.mine)S.set.clubs=S.set.eight?CLUBS(S.set.eight):[];
+ readHist();last=snap();lastSet=setKey()}
+load(/^\?pawpaw\b/i.test(Q)?'pawpaw':own);
 let view='hole',mode='target',club=null,doc=null,busy=false,again=false,geo,fix=null,watch=null;
-let hist=[];try{hist=JSON.parse(localStorage.getItem(KEY+'-undo'))||[]}catch{}
-const snap=()=>JSON.stringify({hole:S.hole,holes:S.holes});let last=snap();
 
 const undoState=()=>{$('undo').disabled=!hist.length};
 // Saves here at once, then to the private online copy.
 async function push(){if(!doc)return;if(busy){again=true;return}busy=true;try{await doc.set(JSON.parse(JSON.stringify(S)));$('sync').textContent='Saved on this phone and to your account.'}catch{$('sync').textContent='Saved on this phone. The online copy will retry on your next change.'}busy=false;if(again){again=false;push()}}
 // Every change is undoable. Typed answers and moving between holes are not steps of their own.
 // Another tab or window saved something newer: take it instead of writing over it.
-function pull(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d?.set&&d.t>S.t){S=d;last=snap();hist=JSON.parse(localStorage.getItem(KEY+'-undo'))||[];DRAW[tab]();undoState()}}catch{}}
+function pull(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d?.set&&d.t>S.t){S=d;last=snap();lastSet=setKey();readHist();DRAW[tab]();undoState()}}catch{}}
 addEventListener('storage',e=>{if(e.key===KEY)pull()});addEventListener('focus',pull);addEventListener('pageshow',pull);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
-let tm;function save(step=true){S.t=Date.now();const now=snap();if(step&&JSON.stringify(JSON.parse(last).holes)!==JSON.stringify(S.holes)){hist.push(last);hist=hist.slice(-40);try{localStorage.setItem(KEY+'-undo',JSON.stringify(hist))}catch{}undoState()}last=now;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}clearTimeout(tm);tm=setTimeout(push,800)}
+// Stamps each hole he changed, so two copies of a round can be merged hole by hole.
+const stamp=old=>Object.keys(S.holes).filter(n=>JSON.stringify({...S.holes[n],t:0})!==JSON.stringify({...(old[n]||{shots:[]}),t:0})).map(n=>S.holes[n].t=Date.now()).length;
+let tm;function save(step=true,mark=true){S.t=Date.now();const old=JSON.parse(last).holes,sk=setKey();if(sk!==lastSet){if(mark)S.set.t=S.t;lastSet=sk}
+ if(step&&(mark?stamp(old)||Object.keys(old).some(n=>!S.holes[n]&&(old[n].shots.length||old[n].score!=null||old[n].putts!=null||old[n].ans)):true)){hist.push(last);hist=hist.slice(-40);keepHist();undoState()}
+ last=snap();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}clearTimeout(tm);tm=setTimeout(push,800)}
 
 const H=()=>HOLES[S.hole-1],rec=(n=S.hole)=>S.holes[n]??={shots:[]},clubs=()=>S.set.clubs.filter(c=>c[1]>0).sort((a,b)=>b[1]-a[1]);
 // The driver stays in the bag after the first shot.
@@ -214,7 +228,7 @@ function drawMap(o){
 }
 function drawPlay(){
  const o=calc(),h=o.h,r=rec(),mp=pars()[h.n-1];
- $('hname').textContent='Hole '+h.n+(WHO&&', '+WHO);$('hinfo').textContent=`Par ${h.par}, ${h.yd[S.set.tee]} yards, your par ${mp}`;
+ $('hname').textContent='Hole '+h.n;$('hinfo').textContent=`Par ${h.par}, ${h.yd[S.set.tee]} yards, your par ${mp}`;
  const m=me(),from=m||o.b,ds=h.green.map(p=>G.dist(from,p));
  $('fmb').innerHTML=`<span>Back ${r0(Math.max(...ds))}</span><b>${r0(G.dist(from,o.c))}</b><span>Front ${r0(Math.min(...ds))}</span>${m?`<i>GPS ±${r0(fix.acc)}</i>`:''}`;
  const rot=(o.w.dir??0)+180-h.brg;
@@ -284,8 +298,8 @@ function drawSetup(){
 }
 const DRAW={play:drawPlay,card:drawCard,misses:drawMisses,gramps:drawQs,setup:drawSetup};let tab='play';
 function show(t){tab=t;for(const k in DRAW)$(k).hidden=k!==t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));DRAW[t]();scrollTo(0,0)}
-function undo(){const p=hist.pop();if(!p)return;const x=JSON.parse(p),ans={};for(const n in S.holes)if(S.holes[n].ans!=null)ans[n]=S.holes[n].ans;
- if(x.hole!==S.hole)Z={k:1};S.hole=x.hole;S.holes=x.holes;for(const n in ans)rec(+n).ans=ans[n];mode='target';club=null;$('hint').hidden=true;try{localStorage.setItem(KEY+'-undo',JSON.stringify(hist))}catch{}save(false);DRAW[tab]();undoState()}
+function undo(){const p=hist.pop();if(!p)return;const x=JSON.parse(p),ans={},was=S.holes;for(const n in S.holes)if(S.holes[n].ans!=null)ans[n]=S.holes[n].ans;
+ if(x.hole!==S.hole)Z={k:1};S.hole=x.hole;S.holes=x.holes;for(const n in ans)rec(+n).ans=ans[n];mode='target';club=null;$('hint').hidden=true;stamp(was);keepHist();save(false);DRAW[tab]();undoState()}
 // GPS: only on the hosted copy, since Claude's page frame blocks location.
 const me=()=>{if(!fix)return null;const p=G.local(H(),fix.lat,fix.lon);return G.dist(p,G.mid(H().green))<900?p:null};
 const gpsOff=()=>{navigator.geolocation.clearWatch(watch);watch=null;fix=null;S.set.gps=false;save(false)};
@@ -323,7 +337,7 @@ map.addEventListener('pointerup',e=>{const d=drag;drag=null;if(d&&moved){save();
 map.addEventListener('click',e=>{if(moved){moved=false;return}const p=pt(e);if(mode!=='target')$('hint').hidden=true;if(mode==='mark')return log(null,p);if(mode==='ball'){rec().ball=p;rec().target=null;mode='target'}else rec().target=p;save();drawPlay()});
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,tr[data-h]');if(!b)return;const d=b.dataset,r=rec();
- if(d.t)return show(d.t);if(d.h)return go(+d.h);if(d.r!=null)return log(+d.r);
+ if(d.p)return player(d.p);if(d.t)return show(d.t);if(d.h)return go(+d.h);if(d.r!=null)return log(+d.r);
  if(d.s){const k=d.s,base=k==='score'?pars()[S.hole-1]:k==='putts'?2:0;r[k]=r[k]==null&&k!=='pen'?base:Math.max(k==='score'?1:0,(r[k]||0)+ +d.d);save();return drawPlay()}
  if(d.f){r.fw=r.fw===d.f?null:d.f;save();return drawPlay()}
  if(d.cx!=null){if(S.set.clubs.length>2){S.set.clubs.splice(+d.cx,1);S.set.mine=true;save()}return drawSetup()}
@@ -333,6 +347,7 @@ document.addEventListener('click',e=>{
  fill:()=>{const v=Math.round(+$('eight').value);if(!(v>=50&&v<=220)){$('filltxt').textContent='Enter a carry between 50 and 220 yards.';return}
   if(S.set.mine&&!b.dataset.sure){b.dataset.sure=1;$('filltxt').textContent='This replaces every club distance you entered. Tap again to do it.';return}
   delete b.dataset.sure;S.set.eight=v;S.set.mine=false;S.set.clubs=CLUBS(v);save(false);drawSetup();$('filltxt').textContent='Bag filled in from your 8 iron. Change any club below.'},
+ share:async()=>{const url=location.origin+location.pathname+'?pawpaw#p'+await pack();try{if(navigator.share)await navigator.share({title:"PawPaw's round",url});else{await navigator.clipboard.writeText(url);$('sharemsg').textContent='Link copied. Paste it in a text.'}}catch(e){if(e.name!=='AbortError')$('sharemsg').textContent='Sharing was blocked. Try again.'}},
  addclub:()=>{S.set.clubs.push(['New club',0]);S.set.mine=true;save();drawSetup()},
  reset:()=>{if(b.dataset.sure){S={...S,...fresh()};save();delete b.dataset.sure;b.textContent='Round cleared'}else{b.dataset.sure=1;b.textContent='Tap again to clear everything'}},
  copy:async()=>{const t=QS.map((q,i)=>S.holes[i+1]?.ans?`${q}\n${S.holes[i+1].ans}`:'').filter(Boolean).join('\n\n');if(!t){b.textContent='No answers yet';return}try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copy was blocked. Select the text instead.'}}};
@@ -352,8 +367,30 @@ $('wdir').innerHTML=DIRS.map((d,i)=>`<option value="${i*22.5}">${d}</option>`).j
 // keep every aerial in memory in case the signal drops
 if(!LIVE)globalThis.imgs=HOLES.map(h=>{const i=new Image();i.src=`img/h${h.n}.jpg`;return i});
 const ro=new ResizeObserver(()=>{if(tab==='play'&&!drag)drawMap(calc())});ro.observe($('mapbox'));
-if(WHO){document.title=WHO+"'s caddie";$('sethead').textContent=WHO+"'s numbers";document.querySelector('[data-t=gramps]').hidden=$('ans').closest('.sec').hidden=true}
-show(WHO&&isNew?'setup':'play');undoState();if(LIVE){getAir();setInterval(getAir,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)getAir()});if(S.set.gps)gps()}
+function faces(){document.title=who==='me'?'Tony Butler caddie':NAMES[who]+"'s caddie";$('sethead').textContent=who==='me'?'Your numbers':NAMES[who]+"'s numbers";
+ document.querySelector('[data-t=gramps]').hidden=$('ans').closest('.sec').hidden=who!=='me';$('sharebox').hidden=who!=='pawpaw';$('play').classList.toggle('paw',who==='pawpaw');$('share').textContent=`Send PawPaw's round to ${NAMES[own==='me'?'dad':'me']}`;
+ $('who').hidden=!LIVE;$('who').innerHTML=[own,'pawpaw'].map(p=>`<button data-p="${p}" aria-pressed="${p===who}">${NAMES[p]}</button>`).join('')}
+// Same hole, wind and GPS; different player.
+function player(p){if(p===who)return;const{hole,set:{auto,dir,mph,temp,gps}}=S;load(p);S.hole=hole;Object.assign(S.set,{auto,dir,mph,temp,gps});club=null;mode='target';view='hole';Z={k:1};$('hint').hidden=true;save(false);faces();undoState();show(tab==='gramps'?'play':tab)}
+// PawPaw's round travels inside the link itself, so no server is involved. Newer holes win.
+const pipe=async(bytes,S)=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(S)).arrayBuffer());
+const pack=async()=>{const h={};for(const n in S.holes){const r=S.holes[n];if(r.t)h[n]={...r,ans:undefined,target:undefined,ball:r.ball?.map(v=>+v.toFixed(1)),shots:r.shots.map(x=>[x.t,x.c,x.cy,+x.d.toFixed(1),x.res,x.err])}}
+ const{tee,goal,fav,eight,mine,clubs,t}=S.set;let d=new TextEncoder().encode(JSON.stringify({f:own,s:{tee,goal,fav,eight,mine,clubs,t},h})),z='p';if(globalThis.CompressionStream)try{d=await pipe(d,new CompressionStream('deflate-raw'));z='z'}catch{}
+ return z+'='+btoa(String.fromCharCode(...d)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const num=(v,a,b)=>typeof v==='number'&&v>=a&&v<=b?v:undefined;
+async function unpack(z,code){const d=Uint8Array.from(atob(code.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(z==='z'?await pipe(d,new DecompressionStream('deflate-raw')):d))}
+function merge(x){const now=Date.now();let n=0;
+ for(const h of HOLES){const r=x.h?.[h.n],t=num(r?.t,1,now+864e5);if(!t||t<=(S.holes[h.n]?.t||0))continue;n++;
+  const ball=Array.isArray(r.ball)&&num(r.ball[0],-2e3,2e3)!=null&&num(r.ball[1],-2e3,2e3)!=null?[r.ball[0],r.ball[1]]:undefined;
+  S.holes[h.n]={score:num(r.score,1,30),putts:num(r.putts,0,20),pen:num(r.pen,0,20),fw:['L','H','R'].includes(r.fw)?r.fw:undefined,ball,ans:S.holes[h.n]?.ans,t,
+   shots:(Array.isArray(r.shots)?r.shots:[]).slice(0,30).filter(q=>Array.isArray(q)&&typeof q[1]==='string'&&num(q[0],1,now+864e5)&&[2,3].every(i=>num(q[i],0,600)!=null)&&[4,5].every(i=>num(q[i],-180,180)!=null)).map(([t,c,cy,d,res,err])=>({t,c:c.slice(0,24),cy,d,res,err}))}}
+ const q=x.s;if(q&&Array.isArray(q.clubs)&&(!ready()&&q.clubs.length||num(q.t,1,now+864e5)>(S.set.t||0)))Object.assign(S.set,{tee:HOLES[0].yd[q.tee]?q.tee:S.set.tee,goal:num(q.goal,71,160)??S.set.goal,fav:num(q.fav,30,160)??null,eight:num(q.eight,50,220)??null,mine:!!q.mine,t:num(q.t,1,now+864e5),clubs:q.clubs.slice(0,20).filter(c=>Array.isArray(c)&&typeof c[0]==='string'&&num(c[1],0,400)!=null).map(c=>[c[0].slice(0,24),c[1]])});
+ return{n,from:NAMES[x.f==='dad'?'dad':'me']}}
+async function receive(){const m=/^#p([pz])=([\w-]+)$/.exec(location.hash);if(!LIVE||!m)return;history.replaceState(null,'',location.pathname+'?pawpaw');if(who!=='pawpaw')player('pawpaw');
+ try{const r=merge(await unpack(m[1],m[2]));save(true,false);$('sharemsg').textContent=r.n?`Updated ${r.n} ${r.n===1?'hole':'holes'} from ${r.from}. Undo takes it back.`:`Already up to date with ${r.from}.`}catch{$('sharemsg').textContent='That link was cut off. Ask for it again.'}
+ faces();show('card');undoState()}
+addEventListener('hashchange',receive);
+faces();show(who==='dad'&&isNew?'setup':'play');receive();undoState();if(LIVE){getAir();setInterval(getAir,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)getAir()});if(S.set.gps)gps()}
 (async()=>{try{const[db,user]=await Promise.all([window.claude?.use('db'),window.claude?.use('user')]);if(!db||!user){$('sync').textContent='Saved on this phone only.';return}
  const id=await user.id(),q=db.collection('data/users/'+id).doc('round'),s=await q.get();
  if(s.exists){const x=JSON.parse(JSON.stringify(s.data()));if(x.t>S.t&&x.set){S=x;S.set.eight??=145;if(!S.set.mine)S.set.clubs=CLUBS(S.set.eight);last=snap();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}show(tab)}}
